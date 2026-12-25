@@ -5,8 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-# Set by scripts/check.sh: the in-checkout Maven folder, never the shared ~/.m2.
-maven_opt="-Dmaven.repo.local=${TRANSMUTE_MAVEN_LOCAL:?run through scripts/check.sh}"
+# The in-checkout Maven folder, never the shared ~/.m2.
+maven_opt="-Dmaven.repo.local=$ROOT/build/maven-local"
 
 echo "==> publish transmute-core to mavenLocal"
 ./gradlew "$maven_opt" :transmute-core:publishToMavenLocal -q

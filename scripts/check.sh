@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 # ~/.m2 that other projects' builds read. It is passed as a Gradle system
 # property on the command line: GRADLE_OPTS breaks on paths with spaces.
 maven_local="$PWD/build/maven-local"
-export TRANSMUTE_MAVEN_LOCAL="$maven_local"
 case "${1:-all}" in
   docs)
     bun run check:docs
