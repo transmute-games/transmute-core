@@ -13,7 +13,7 @@ The release workflow checks out the tag, runs CLI tests, builds the fat JAR with
 - `LICENSE`
 - `SHA256SUMS`
 
-The JAR requires Java 17. Keep the wrapper beside the JAR in a directory on PATH. Download artifacts from [GitHub releases](https://github.com/transmute-games/transmute-core/releases).
+The JAR carries this repository's Gradle wrapper and the engine built from the same commit, and copies both into every new game. It requires Java 17. Keep the `transmute` wrapper beside the JAR in a directory on PATH. Download artifacts from [GitHub releases](https://github.com/transmute-games/transmute-core/releases).
 
 ## Retry a release
 
@@ -27,7 +27,7 @@ Use the tag that actually needs recovery. The workflow validates the `cli-vX.Y.Z
 
 ## Engine releases
 
-Engine releases remain deliberate. Update the root `build.gradle` version, test it, and tag the tested commit with `vX.Y.Z`. JitPack builds tagged engine artifacts on demand. Check the [JitPack build](https://jitpack.io/#transmute-games/transmute-core) before updating the CLI's `ENGINE_VERSION` in `CliConstants.java`.
+Engine releases remain deliberate. Update the root `build.gradle` version, test it, and tag the tested commit with `vX.Y.Z`. Change `ENGINE_VERSION` in `CliConstants.java` in the same commit; the CLI refuses to make a game when the two differ, and its test fails. New games do not download the engine, so they do not depend on [JitPack](https://jitpack.io/#transmute-games/transmute-core).
 
 For development, use:
 
