@@ -1,6 +1,6 @@
 # Headless testing
 
-Verify game behavior without a display or physical input device. Use the same example tasks locally and in CI.
+Verify game behavior without a display or physical input device. Use the same example tasks in the local checks.
 
 ## Run the suite
 
@@ -10,7 +10,7 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-This runs Markdown, link, Mermaid, LOC, shell and workflow validation; engine and CLI tests; three examples; agent-eval fixtures; website lint, types, production build, and browser checks. Install Chromium once with `bunx playwright install chromium` if you are setting up manually.
+This runs Markdown, link, Mermaid, LOC and shell validation; engine and CLI tests; three examples; agent-eval fixtures; website lint, types, production build, and browser checks. Install Chromium once with `bunx playwright install chromium` if you are setting up manually.
 
 ## Test a game
 
