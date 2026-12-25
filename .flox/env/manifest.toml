@@ -21,8 +21,9 @@ on-activate = '''
   export PLAYWRIGHT_BROWSERS_PATH="$FLOX_ENV_PROJECT/.cache/ms-playwright"
   export JAVA_HOME
   JAVA_HOME="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.home = //p')"
-  # CI runners and Bellows' disposable checkout (BELLOWS_VERIFY_TREE) skip this
-  # write: the hooks path is only for local checkouts that commit.
+  # The Linux container (which sets CI) and Bellows' disposable checkout
+  # (BELLOWS_VERIFY_TREE) skip this write: the hooks path is only for local
+  # checkouts that commit.
   if [ -z "${CI:-}" ] && [ -z "${BELLOWS_VERIFY_TREE:-}" ]; then
     git -C "$FLOX_ENV_PROJECT" config core.hooksPath .githooks
   fi
