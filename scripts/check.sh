@@ -9,7 +9,7 @@ case "${1:-all}" in
   docs)
     bun run check:docs
     bun run check:budget
-    shellcheck scripts/check.sh scripts/check-linux.sh scripts/agent-eval.sh assets/banner/draw.sh .githooks/pre-commit
+    shellcheck scripts/check.sh scripts/check-linux.sh scripts/release.sh scripts/agent-eval.sh assets/banner/draw.sh .githooks/pre-commit
     ;;
   java|engine)
     ./gradlew "-Dmaven.repo.local=$maven_local" build :transmute-core:publishToMavenLocal
@@ -21,12 +21,15 @@ case "${1:-all}" in
     .venv-eval/bin/pytest -q packages/python
     ./scripts/agent-eval.sh
     ;;
+  release)
+    bun test tests/release.test.ts
+    ;;
   web)
     bun run check:web
     bun run test:web
     ;;
   all)
-    for check in docs engine web; do bash scripts/check.sh "$check"; done
+    for check in docs engine web release; do bash scripts/check.sh "$check"; done
     ;;
-  *) echo "Usage: $0 [docs|engine|web|all]" >&2; exit 2 ;;
+  *) echo "Usage: $0 [docs|engine|web|release|all]" >&2; exit 2 ;;
 esac

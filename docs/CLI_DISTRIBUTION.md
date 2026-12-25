@@ -4,8 +4,6 @@ The engine and project generator have separate release histories. Engine tags us
 
 ## Current CLI releases
 
-Nothing publishes the CLI automatically. The hosted release workflows were removed with the move to the local Bellows merge check. Until the local release command lands, CLI installs stay at the newest CLI release on the GitHub releases page, and no new `cli-v` tag is created.
-
 Released CLI artifacts are on [GitHub releases](https://github.com/transmute-games/transmute-core/releases):
 
 - `transmute-cli.jar`
@@ -14,6 +12,26 @@ Released CLI artifacts are on [GitHub releases](https://github.com/transmute-gam
 - `SHA256SUMS`
 
 The JAR carries this repository's Gradle wrapper and the engine built from the same commit, and copies both into every new game. It requires Java 17. Keep the `transmute` wrapper beside the JAR in a directory on PATH.
+
+## Releasing the CLI
+
+Nothing publishes the CLI automatically. To release it, run one command on a Mac, from a clean checkout of `origin/master`:
+
+```bash
+bash scripts/release.sh
+```
+
+It needs `bellows`, `flox`, a running Docker (for the `linux` check) and a `gh` login that can publish to the repository. It does these in order and stops at the first failure:
+
+1. Refuses a checkout with local changes, or one that is not at `origin/master`.
+2. Takes the next patch version after the highest `cli-vX.Y.Z` tag on `origin`. It stops when nothing under `packages/` or `contracts/` changed since that tag.
+3. Runs the Bellows `local` profile on that commit.
+4. Builds and tests the CLI at the new version, and puts the five files in `dist-release/`.
+5. Shows the version, the commit, the files and their checksums, then publishes the GitHub release with generated notes. GitHub creates the tag as it publishes.
+
+It does not ask again before publishing. For a minor or major version, push the tag to `origin/master` yourself (`git tag --no-sign cli-vX.Y.0 origin/master && git push origin cli-vX.Y.0`), then run the command: it releases the tag that the commit already carries.
+
+A run that stops publishes nothing and leaves no tag, so fix the cause and run it again. If it reports an unfinished draft release, delete the draft as it says first. A commit that is already released is not released again.
 
 ## Engine releases
 
@@ -25,4 +43,4 @@ For development, use:
 ./gradlew :transmute-core:publishToMavenLocal
 ```
 
-See [contributing](CONTRIBUTING.md) for the merge check and the release flow.
+See [contributing](CONTRIBUTING.md) for the merge check.
