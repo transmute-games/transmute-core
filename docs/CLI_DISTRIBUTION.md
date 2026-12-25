@@ -24,7 +24,7 @@ bash scripts/release.sh
 It needs `bellows`, `flox`, a running Docker (for the `linux` check) and a `gh` login that can publish to the repository. It does these in order and stops at the first failure:
 
 1. Refuses a checkout with local changes, or one that is not at `origin/master`.
-2. Takes the next patch version after the highest `cli-vX.Y.Z` tag on `origin`. It stops when nothing that ships changed since that tag: `packages/`, `contracts/`, the Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) or `LICENSE`.
+2. Takes the next patch version after the highest `cli-vX.Y.Z` tag on `origin`. It stops when none of these changed since that tag: `packages/`, `contracts/`, the Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) or `LICENSE`.
 3. Runs the Bellows `local` profile on that commit.
 4. Builds and tests the CLI at the new version, and puts the five files in `dist-release/`.
 5. Shows the version, the commit, the files and their checksums, then publishes the GitHub release with generated notes. GitHub creates the tag as it publishes.

@@ -1,6 +1,6 @@
 // Intent: one local command publishes the CLI in place of the hosted release
-// workflows. It refuses a changed or outdated master, releases only when something
-// that ships changed (the maintainer chose to count the Gradle wrapper and LICENSE), keeps the five files the installers download, and a stopped run leaves
+// workflows. It refuses a changed or outdated master, releases only for engine, CLI,
+// contract, Gradle wrapper or LICENSE changes (the maintainer chose to count the last two), keeps the five files the installers download, and a stopped run leaves
 // no tag behind and can be run again.
 //
 // The real script runs against real git repositories. Only the tools that reach
@@ -232,7 +232,7 @@ test("stops when only other files changed since the last release", () => {
   const result = release();
 
   expect(result.err).toContain(
-    "nothing that ships in a release changed since cli-v1.0.11",
+    "nothing that calls for a release changed since cli-v1.0.11",
   );
   expect(result.code).not.toBe(0);
   expect(originTags()).toEqual([...released, "cli-v1.0.11"].sort());
