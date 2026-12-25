@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AssetManager` returns loaded pictures, sprite sheets and the default font by name, and `null` for unknown names
 - Sprites draw without a display, and keep the right part when leaving the left or top edge
 - Loading a manifest after the default font no longer makes text disappear
+- The engine README's quick start names the published version and shows its text, and tutorial 2's sprite sheet example compiles
 
 ### Changed
 

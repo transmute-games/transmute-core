@@ -6,7 +6,7 @@ The core Transmute Core 2D pixel game engine library. This package contains the 
 
 ```gradle
 dependencies {
-    implementation 'games.transmute:transmute-core:0.1.0-ALPHA'
+    implementation 'games.transmute:transmute-core:1.0.0'
 }
 ```
 
@@ -68,13 +68,14 @@ repositories {
 }
 
 dependencies {
-    implementation 'games.transmute:transmute-core:0.1.0-ALPHA'
+    implementation 'games.transmute:transmute-core:1.0.0'
 }
 ```
 
 ### 3. Create Your Game
 
 ```java
+import TransmuteCore.assets.AssetPack;
 import TransmuteCore.core.TransmuteCore;
 import TransmuteCore.core.GameConfig;
 import TransmuteCore.core.Manager;
@@ -89,7 +90,12 @@ public class MyGame extends TransmuteCore {
 
     @Override
     public void init() {
-        // Initialize your game
+        // Text draws only once a font is loaded; the engine bundles this one
+        Manager manager = getManager();
+        manager.bootstrapDefaults();
+        AssetPack.create(manager.getAssetManager())
+            .font(AssetPack.DEFAULT_FONT_RESOURCE)
+            .ensureDefaultFont();
     }
 
     @Override

@@ -17,7 +17,11 @@ spritesheet.player=images/player.png
 spritesheet.player.tile=16
 ```
 
+Add the code below to the `Game` class from Tutorial 1, in place of its `init`, `update`, and `render`. `Spritesheet`, `Sprite`, and `Animation` live in `TransmuteCore.graphics.sprites`, `Bitmap` in `TransmuteCore.graphics`, and `Tuple2i` in `TransmuteCore.math`.
+
 ```java
+private Animation walkAnimation;
+
 @Override
 public void init() {
     getManager().bootstrapDefaults();
@@ -27,7 +31,7 @@ public void init() {
     Bitmap sheetBmp = getManager().getAssetManager().getImage("sheet-player");
     // or getImage("player") if you only used image.player
     Spritesheet sheet = new Spritesheet(
-        sheetBmp, new Tuple2i(16, 16), new Tuple2i(0, 0), 0, 0);
+        sheetBmp.getImage(), new Tuple2i(16, 16), new Tuple2i(0, 0), 0, 0);
 
     Sprite[] walk = {
         sheet.crop(0, 0), sheet.crop(1, 0), sheet.crop(2, 0), sheet.crop(3, 0)
@@ -41,6 +45,9 @@ public void init() {
 ## Update / render
 
 ```java
+private final int bg = Color.toPixelInt(32, 32, 64, 255);
+private int x = 152, y = 82;
+
 @Override
 public void update(Manager manager, double delta) {
     walkAnimation.update();
