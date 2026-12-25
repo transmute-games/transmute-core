@@ -31,7 +31,7 @@ It needs `bellows`, `flox`, a running Docker (for the `linux` check) and a `gh` 
 
 It does not ask again before publishing. For a minor or major version, push the tag to `origin/master` yourself (`git tag --no-sign cli-vX.Y.0 origin/master && git push origin cli-vX.Y.0`), then run the command: it releases the tag that the commit already carries.
 
-A run that stops publishes nothing and leaves no tag, so fix the cause and run it again. If it reports an unfinished draft release, delete the draft as it says first. A commit that is already released is not released again.
+A run that stops publishes nothing and creates no tag, so fix the cause and run it again. A tag you pushed yourself stays: if the fix needs a new commit, delete that tag (`git push origin :refs/tags/cli-vX.Y.0 && git tag -d cli-vX.Y.0`), then tag the new `origin/master`. If it reports an unfinished draft release, delete the draft as it says first. A commit that is already released is not released again.
 
 ## Engine releases
 
