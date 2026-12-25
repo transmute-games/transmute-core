@@ -76,6 +76,16 @@ cd examples/java/hello && ./gradlew test verifyHeadless
 ./scripts/agent-eval.sh   # Java eval fixtures + Python/JS/C hello
 ```
 
+## Checks
+
+The merge check is Bellows profile `local` in `.bellows.yml`. The repository has no hosted workflows. Before merging, after committing:
+
+```bash
+bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
+```
+
+`bash scripts/check.sh docs|engine|web` runs each group locally. The engine group publishes `transmute-core` into `build/maven-local` in the checkout, not the shared `~/.m2`.
+
 ## Do / don't
 
 - Do use the same GameSpec / playtest files across languages when possible.

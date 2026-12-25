@@ -5,11 +5,12 @@ jdk17.pkg-path = "jdk17"
 bun.pkg-path = "bun"
 bun.version = "1.3.11"
 nodejs_22.pkg-path = "nodejs_22"
-actionlint.pkg-path = "actionlint"
 shellcheck.pkg-path = "shellcheck"
 clang.pkg-path = "clang"
 cmake.pkg-path = "cmake"
 python312.pkg-path = "python312"
+gnumake.pkg-path = "gnumake"
+gnumake.pkg-group = "make"
 
 [vars]
 PUPPETEER_SKIP_DOWNLOAD = "true"
@@ -20,7 +21,10 @@ on-activate = '''
   export PLAYWRIGHT_BROWSERS_PATH="$FLOX_ENV_PROJECT/.cache/ms-playwright"
   export JAVA_HOME
   JAVA_HOME="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.home = //p')"
-  if [ -z "${CI:-}" ]; then
+  # The Linux container sets CI, and Bellows' disposable checkout is on a
+  # detached HEAD. Both skip the write; only a clone on a branch, which commits,
+  # needs the hooks path.
+  if [ -z "${CI:-}" ] && git -C "$FLOX_ENV_PROJECT" symbolic-ref -q HEAD >/dev/null; then
     git -C "$FLOX_ENV_PROJECT" config core.hooksPath .githooks
   fi
 '''
@@ -29,4 +33,3 @@ on-activate = '''
 command = "bun run --cwd website dev"
 
 [options]
-systems = ["aarch64-darwin", "x86_64-darwin", "aarch64-linux", "x86_64-linux"]

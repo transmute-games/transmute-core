@@ -27,6 +27,8 @@ bash scripts/check.sh web
 bun run --cwd website start
 ```
 
+The Bellows `local` profile runs `scripts/check.sh web` as its `web` check, so a website change is verified there before merging.
+
 The production export is `website/out/`. Browser tests use a separate static preview on port 3005 and check links, navigation, search, themes, mobile reflow, and accessibility. The live development server can remain on port 3004.
 
 ## Hosting

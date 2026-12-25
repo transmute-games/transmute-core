@@ -11,7 +11,7 @@ Build a Java pixel game, then verify it without opening a window.
 | [Headless testing](TESTING.md) | Simulate input and assert pixels, audio, and behavior |
 | [Authoring](AUTHORING.md) | Turn a manifest and assets into a game |
 | [Cookbook](COOKBOOK.md) | Reuse small recipes |
-| [Contributing](CONTRIBUTING.md) | Use Flox, hooks, CI, and the release process |
+| [Contributing](CONTRIBUTING.md) | Use Flox, hooks, Bellows checks, and the release process |
 | [Website](WEBSITE.md) | Edit content, preview, and verify the website |
 
 ```mermaid
