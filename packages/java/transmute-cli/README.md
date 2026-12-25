@@ -165,9 +165,11 @@ cd my-game
 # Run
 ./gradlew run
 
-# Create distributable JAR
-./gradlew fatJar
+# Create a zip to share
+./gradlew distZip
 ```
+
+The zip is saved in `build/distributions/`. To play, unpack it and run `bin/my-game`, or `bin\my-game.bat` on Windows. Players need Java 17 or higher, but not Gradle or the engine.
 
 ## Requirements
 
