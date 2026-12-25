@@ -9,7 +9,7 @@ case "${1:-all}" in
   docs)
     bun run check:docs
     bun run check:budget
-    shellcheck scripts/check.sh scripts/check-linux.sh scripts/agent-eval.sh .githooks/pre-commit
+    shellcheck scripts/check.sh scripts/check-linux.sh scripts/agent-eval.sh assets/banner/draw.sh .githooks/pre-commit
     ;;
   java|engine)
     ./gradlew "-Dmaven.repo.local=$maven_local" build :transmute-core:publishToMavenLocal

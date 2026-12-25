@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Transmute Core logo and pixel landscape are original project assets.
+The Transmute Core logo, pixel landscape and README banner, with the banner's art and lettering in `assets/banner/`, are original project assets.
 
 The default bitmap font, `fonts/font.png` in the engine and the Java examples, is the sheet this repository carried from its first commit in 2016. Its history names no outside source, and it is distributed under the project's [license](LICENSE).
 

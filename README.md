@@ -1,13 +1,16 @@
-# <img src="assets/logo.svg" alt="" width="36" height="36" align="absmiddle"> Transmute Core
+# <img src="assets/logo.svg" alt="" width="44" height="44" align="absmiddle"> Transmute Core
 
-![Small engine. Whole worlds.](assets/og-image.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/banner.png">
+  <img src="assets/banner.gif" width="800" alt="Transmute Core: sprites, physics, worlds, screens, sound, playtests, starters and languages. A menu of the eight features beside a window that plays each one.">
+</picture>
 
-[![Java 17+](https://img.shields.io/badge/Java-17%2B-526447?logo=openjdk&logoColor=white)](https://adoptium.net/)
-[![Gradle](https://img.shields.io/badge/Gradle-wrapper-02303A?logo=gradle)](build.gradle)
-[![Bun](https://img.shields.io/badge/Bun-tooling-14151A?logo=bun)](package.json)
-[![Flox](https://img.shields.io/badge/Flox-reproducible-526447)](.flox/env/manifest.toml)
-[![Release](https://img.shields.io/github/v/release/transmute-games/transmute-core?filter=cli-*&label=CLI)](https://github.com/transmute-games/transmute-core/releases)
-[![License](https://img.shields.io/badge/License-PolyForm_Shield_1.0.0-blue)](LICENSE)
+[![Java 17 or newer](https://img.shields.io/badge/Java%2017%2B-engine-B7D99E?style=flat-square&labelColor=17231A&logo=openjdk&logoColor=B7D99E)](https://adoptium.net/)
+[![Built with Gradle](https://img.shields.io/badge/Gradle-build-B7D99E?style=flat-square&labelColor=17231A&logo=gradle&logoColor=B7D99E)](build.gradle)
+[![Tooling runs on Bun](https://img.shields.io/badge/Bun-tooling-B7D99E?style=flat-square&labelColor=17231A&logo=bun&logoColor=B7D99E)](package.json)
+[![Developed with Flox](https://img.shields.io/badge/Flox-dev%20env-B7D99E?style=flat-square&labelColor=17231A)](.flox/env/manifest.toml)
+[![Latest CLI release](https://img.shields.io/github/v/release/transmute-games/transmute-core?filter=cli-*&label=CLI&style=flat-square&labelColor=17231A&color=B7D99E)](https://github.com/transmute-games/transmute-core/releases)
+[![PolyForm Shield 1.0.0 license](https://img.shields.io/badge/PolyForm%20Shield-license-B7D99E?style=flat-square&labelColor=17231A)](LICENSE)
 
 A focused Java engine for **2D pixel games**, with a fixed timestep loop,
 pixel rendering, sprites, audio, tile worlds, and physics. The core has no
