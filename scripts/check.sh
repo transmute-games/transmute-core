@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The engine publishes into a Maven folder inside this checkout, not the shared
+# ~/.m2 that other projects' builds read. It is passed as a Gradle system
+# property on the command line: GRADLE_OPTS breaks on paths with spaces.
+maven_local="$PWD/build/maven-local"
+export TRANSMUTE_MAVEN_LOCAL="$maven_local"
 case "${1:-all}" in
   docs)
     bun run check:docs
     bun run check:budget
-    bun test tests/release.test.ts
-    actionlint
-    shellcheck scripts/check.sh scripts/release-version.sh .githooks/pre-commit
+    shellcheck scripts/check.sh scripts/check-linux.sh scripts/agent-eval.sh .githooks/pre-commit
     ;;
   java|engine)
-    ./gradlew build :transmute-core:publishToMavenLocal
+    ./gradlew "-Dmaven.repo.local=$maven_local" build :transmute-core:publishToMavenLocal
     for example in hello platformer rpg; do
-      (cd "examples/java/$example" && ./gradlew test verifyHeadless)
+      (cd "examples/java/$example" && ./gradlew "-Dmaven.repo.local=$maven_local" test verifyHeadless)
     done
     python3 -m venv .venv-eval
     .venv-eval/bin/pip install -e "packages/python[dev]"

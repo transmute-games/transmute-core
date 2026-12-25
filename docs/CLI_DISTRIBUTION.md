@@ -2,11 +2,11 @@
 
 The engine and project generator have separate release histories. Engine tags use `vX.Y.Z`; CLI tags use `cli-vX.Y.Z`.
 
-## Automatic CLI releases
+## Current CLI releases
 
-Every successful push CI run on `master` can create the next CLI patch tag. Auto-release first checks that the tested commit is still the branch head. It then dispatches `release-cli.yml` explicitly.
+Nothing publishes the CLI automatically. The hosted release workflows were removed with the move to the local Bellows merge check. Until the local release command lands, CLI installs stay at `cli-v1.0.5`, and no new `cli-v` tag is created.
 
-The release workflow checks out the tag, runs CLI tests, builds the fat JAR with `-PreleaseVersion`, and verifies that the executable reports that version. It uploads:
+Released CLI artifacts are on [GitHub releases](https://github.com/transmute-games/transmute-core/releases):
 
 - `transmute-cli.jar`
 - `transmute` and `transmute.bat`
@@ -14,16 +14,6 @@ The release workflow checks out the tag, runs CLI tests, builds the fat JAR with
 - `SHA256SUMS`
 
 The JAR carries this repository's Gradle wrapper and the engine built from the same commit, and copies both into every new game. It requires Java 17. Keep the `transmute` wrapper beside the JAR in a directory on PATH. Download artifacts from [GitHub releases](https://github.com/transmute-games/transmute-core/releases).
-
-## Retry a release
-
-Rerun the failed auto-release run, or dispatch an existing stable tag:
-
-```bash
-gh workflow run release-cli.yml --ref master -f tag=cli-v1.0.2
-```
-
-Use the tag that actually needs recovery. The workflow validates the `cli-vX.Y.Z` format, requires the tag to exist, and replaces assets when retried. It never moves an existing tag.
 
 ## Engine releases
 
@@ -35,4 +25,4 @@ For development, use:
 ./gradlew :transmute-core:publishToMavenLocal
 ```
 
-See [contributing](CONTRIBUTING.md) for the complete CI and release flow.
+See [contributing](CONTRIBUTING.md) for the merge check and the release flow.

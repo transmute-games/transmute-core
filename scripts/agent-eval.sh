@@ -5,8 +5,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Set by scripts/check.sh: the in-checkout Maven folder, never the shared ~/.m2.
+maven_opt="-Dmaven.repo.local=${TRANSMUTE_MAVEN_LOCAL:?run through scripts/check.sh}"
+
 echo "==> publish transmute-core to mavenLocal"
-./gradlew :transmute-core:publishToMavenLocal -q
+./gradlew "$maven_opt" :transmute-core:publishToMavenLocal -q
 
 FIXTURES=(
   eval/fixtures/collect-coin
@@ -17,7 +20,7 @@ FIXTURES=(
 failed=0
 for fixture in "${FIXTURES[@]}"; do
   echo "==> eval $fixture"
-  if ! (cd "$ROOT/$fixture" && ./gradlew test verifyHeadless); then
+  if ! (cd "$ROOT/$fixture" && ./gradlew "$maven_opt" test verifyHeadless); then
     echo "FAIL $fixture"
     failed=1
   else
@@ -63,7 +66,14 @@ fi
 
 echo "==> c hello"
 if ! (
-  cmake -S "$ROOT/packages/c" -B "$ROOT/packages/c/build" >/dev/null
+  # CMake's Makefile generator writes tool paths into recipes unquoted. Flox's
+  # tools sit under this checkout's .flox/run, which can contain spaces, so pass
+  # the make and compiler store paths they resolve to.
+  c_make="$(realpath "$(command -v make)")"
+  c_cc="$(realpath "$(command -v cc)")"
+  rm -rf "$ROOT/packages/c/build"
+  cmake -S "$ROOT/packages/c" -B "$ROOT/packages/c/build" \
+    -DCMAKE_MAKE_PROGRAM="$c_make" -DCMAKE_C_COMPILER="$c_cc" >/dev/null
   cmake --build "$ROOT/packages/c/build" >/dev/null
   ctest --test-dir "$ROOT/packages/c/build" --output-on-failure
   "$ROOT/packages/c/build/examples/hello_headless"

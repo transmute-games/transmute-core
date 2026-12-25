@@ -1,0 +1,28 @@
+# Transmute Core's merge check, run locally with Bellows (https://github.com/cinderwood-labs/bellows).
+# There are no hosted workflows. Before merging, after committing:
+#   bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
+# The linux check needs Docker running on this computer; the other checks run natively through Flox.
+version: 1
+
+secrets:
+  mode: none
+
+profiles:
+  local:
+    executor: flox
+    checks:
+      install:
+        argv: [bun, install, --frozen-lockfile]
+      browser:
+        argv: [bunx, playwright, install, chromium]
+        needs: [install]
+      docs:
+        argv: [bash, scripts/check.sh, docs]
+        needs: [browser]
+      web:
+        argv: [bash, scripts/check.sh, web]
+        needs: [browser]
+      engine:
+        argv: [bash, scripts/check.sh, engine]
+      linux:
+        argv: [bash, scripts/check-linux.sh]

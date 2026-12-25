@@ -1,6 +1,6 @@
 # Contributing
 
-Use the same locked environment and commands locally and in GitHub Actions.
+Run the same locked environment and commands that the merge check runs.
 
 ## Environment
 
@@ -11,7 +11,7 @@ bunx playwright install chromium
 bun run check
 ```
 
-Flox provides JDK 17, Bun, Node.js, Python 3.12, Clang, CMake, ShellCheck, and actionlint. Commit `.flox/env/manifest.toml` and `manifest.lock` when changing tools. Activation installs the repository's pre-commit hook for local checkouts; CI does not modify hook settings. The website can run as a Flox service with `flox services start website`.
+Flox provides JDK 17, Bun, Node.js, Python 3.12, Clang, CMake, ShellCheck, and GNU Make. Commit `.flox/env/manifest.toml` and `manifest.lock` when changing tools. Activation installs the repository's pre-commit hook for local checkouts. The website can run as a Flox service with `flox services start website`.
 
 ## Checks and hooks
 
@@ -19,11 +19,19 @@ Flox provides JDK 17, Bun, Node.js, Python 3.12, Clang, CMake, ShellCheck, and a
 
 | Command | Checks |
 | --- | --- |
-| `bash scripts/check.sh docs` | Markdown, local links, real Mermaid rendering, LOC budgets, workflows, shell scripts |
+| `bash scripts/check.sh docs` | Markdown, local links, real Mermaid rendering, LOC budgets, shell scripts |
 | `bash scripts/check.sh engine` | Java engine/CLI, Python tests, JavaScript/TypeScript tests, C tests, and all language examples |
 | `bash scripts/check.sh web` | Lint, TypeScript, static build, browser journeys and accessibility |
 
-GitHub Actions runs these groups independently, uploads test reports even on failure, and preserves the built website as an artifact. External links are not fetched by local link validation; network availability is not a documentation correctness test.
+The engine group publishes `transmute-core` into `build/maven-local` inside the checkout, not the shared `~/.m2`, so other projects on this computer keep the engine they were built against. External links are not fetched by local link validation; network availability is not a documentation correctness test.
+
+## Merge check
+
+Bellows profile `local` in `.bellows.yml` is the only merge check. The repository runs no hosted workflows. It runs the install, browser, docs, web, engine and linux checks. The linux check runs `scripts/check-linux.sh`, which runs the engine group in an Ubuntu container with Flox; it needs Docker running and adds about three minutes and up to 8 GB. Before merging, after committing:
+
+```bash
+bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
+```
 
 ## Keep it lean
 
@@ -31,21 +39,10 @@ New website source files have a 300-line limit, with 2,750 total lines for the a
 
 ## Releases
 
-```mermaid
-flowchart LR
-    Push[Push to master] --> CI[All CI groups pass]
-    CI --> Match{Still branch head?}
-    Match -->|Yes| Tag[Next CLI patch tag]
-    Match -->|No| Skip[Skip superseded run]
-    Tag --> Dispatch[Dispatch release build]
-    Dispatch --> Test[Test and package CLI]
-    Test --> Release[Release assets and checksums]
-```
+Nothing publishes the CLI automatically. Until the local release command lands, CLI installs stay at `cli-v1.0.5`. See [CLI distribution](CLI_DISTRIBUTION.md).
 
-After a successful push build on `master`, auto-release tags that exact tested commit with the next `cli-vX.Y.Z` patch version. Pull-request runs cannot create releases. The workflow explicitly dispatches the release build because token-created tags do not trigger another workflow automatically.
-
-Reruns reuse the existing tag and dispatch the build again, allowing recovery after a failed release. The release embeds its version in the CLI JAR and uploads the wrappers, license, and SHA-256 checksums. Engine Maven versions remain separate; do not silently bump them with CLI releases.
+Engine releases remain deliberate. Update the root `build.gradle` version, test it, and tag the tested commit with `vX.Y.Z`. Engine Maven versions remain separate from CLI releases; do not silently bump them with CLI releases.
 
 ## Pull requests
 
-Use conventional commit messages under 72 characters. Describe the user-visible behavior and verification. Do not commit secrets, generated build directories, or dependency folders. Make changes on a branch and wait for CI before merging.
+Use conventional commit messages under 72 characters. Describe the user-visible behavior and verification. Do not commit secrets, generated build directories, or dependency folders. Make changes on a branch and run the Bellows merge check before merging.

@@ -2,7 +2,6 @@
 
 ![Small engine. Whole worlds.](assets/og-image.png)
 
-[![CI](https://github.com/transmute-games/transmute-core/actions/workflows/ci.yml/badge.svg)](https://github.com/transmute-games/transmute-core/actions/workflows/ci.yml)
 [![Java 17+](https://img.shields.io/badge/Java-17%2B-526447?logo=openjdk&logoColor=white)](https://adoptium.net/)
 [![Gradle](https://img.shields.io/badge/Gradle-wrapper-02303A?logo=gradle)](build.gradle)
 [![Bun](https://img.shields.io/badge/Bun-tooling-14151A?logo=bun)](package.json)
@@ -41,7 +40,7 @@ The windowed `run` task requires a display; verification does not.
 - [API reference](docs/api/README.md): lifecycle, assets, worlds, and testing.
 - [Examples](docs/EXAMPLES.md): verified starting points for your game.
 - [Architecture](docs/ARCHITECTURE.md): how the engine fits together.
-- [Contributing](docs/CONTRIBUTING.md): Flox, hooks, CI, releases, and LOC budgets.
+- [Contributing](docs/CONTRIBUTING.md): Flox, hooks, local Bellows checks, releases, and LOC budgets.
 - [Website development](docs/WEBSITE.md): Bun commands and content editing.
 
 ## License
