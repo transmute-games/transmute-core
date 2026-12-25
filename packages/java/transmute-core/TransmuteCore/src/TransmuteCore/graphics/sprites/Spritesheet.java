@@ -216,7 +216,7 @@ public class Spritesheet extends Bitmap
      * Generates a series of timed action.
      *
      * @param name      The name of the currentAnimation.
-     * @param duration  Time in seconds to be applied to all generated frames.
+     * @param duration  Time in milliseconds to be applied to all generated frames.
      * @param spriteLoc Location of the sprite's (in terms of cells).
      * @return Generated action with specified cells and provided time for all frames.
      */
@@ -250,7 +250,7 @@ public class Spritesheet extends Bitmap
      * Note that the length of the {@code duration[]} must be the same as {@code spriteLoc[]}.
      *
      * @param name      The name of the currentAnimation.
-     * @param duration  Time in seconds to be applied for each frame. Size should be equal to <strong>spriteLoc</strong>.
+     * @param duration  Time in milliseconds to be applied for each frame. Size should be equal to <strong>spriteLoc</strong>.
      * @param spriteLoc Location of the sprite's (in terms of cells).
      * @return Generated action with specified cells and provided time for each frame.
      */
@@ -288,7 +288,7 @@ public class Spritesheet extends Bitmap
      *
      * @param name                The name of the currentAnimation.
      * @param sequenceOrientation Orientation of the Spritesheet.
-     * @param duration            Time in seconds to be applied to every frame.
+     * @param duration            Time in milliseconds to be applied to every frame.
      * @return Generated action with specified cells and provided time for every frame.
      */
     public Animation generateAnimation(String name, int sequenceOrientation, int duration)
