@@ -44,7 +44,6 @@ public class DocumentedExamplesTest
     private static final Path README = Path.of("README.md");
     private static final Path SPRITES_TUTORIAL = Path.of("../../../docs/tutorials/02-sprites-and-animation.md");
     private static final Path COOKBOOK = Path.of("../../../docs/COOKBOOK.md");
-    private static final Pattern JAVA_BLOCK = Pattern.compile("```java\\n(.*?)```", Pattern.DOTALL);
 
     @Rule
     public final TemporaryFolder folder = new TemporaryFolder();
@@ -119,7 +118,8 @@ public class DocumentedExamplesTest
             + "}\n");
 
         AssetManager assets = new AssetManager();
-        GameSpec.loadClasspath("gamespec.properties").loadAssets(assets);
+        GameSpec.loadFile(Files.writeString(folder.newFile("gamespec.properties").toPath(),
+            blocks("properties", COOKBOOK, "image.player"))).loadAssets(assets);
         try (URLClassLoader loader = compiledClasses())
         {
             Animation walk = (Animation) loader.loadClass("Recipe")
@@ -177,9 +177,15 @@ public class DocumentedExamplesTest
 
     private static String javaBlocks(Path document, String containing) throws IOException
     {
-        String blocks = JAVA_BLOCK.matcher(Files.readString(document)).results()
-            .map(block -> block.group(1))
-            .filter(block -> block.contains(containing))
+        return blocks("java", document, containing);
+    }
+
+    private static String blocks(String language, Path document, String containing) throws IOException
+    {
+        Pattern block = Pattern.compile("```" + language + "\\n(.*?)```", Pattern.DOTALL);
+        String blocks = block.matcher(Files.readString(document)).results()
+            .map(match -> match.group(1))
+            .filter(text -> text.contains(containing))
             .collect(Collectors.joining("\n"));
         assertFalse("no example with " + containing + " in " + document, blocks.isEmpty());
         return blocks;
