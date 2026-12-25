@@ -48,8 +48,8 @@ public class ProjectGenerator {
         // Generate files from template
         generateFromTemplate(projectPath, templateName, projectName, config);
 
-        // Create Gradle wrapper
         copyGradleWrapper(projectPath);
+        copyEngine(projectPath, config.getTransmuteVersion());
 
         System.out.println("Project structure created");
     }
@@ -60,7 +60,6 @@ public class ProjectGenerator {
 
         Files.createDirectories(projectPath.resolve("src/main/java").resolve(packagePath));
         Files.createDirectories(projectPath.resolve("src/main/resources"));
-        Files.createDirectories(projectPath.resolve("gradle/wrapper"));
     }
 
     private void generateFromTemplate(Path projectPath, String templateName, String projectName, ProjectConfig config) throws IOException {
@@ -89,71 +88,44 @@ public class ProjectGenerator {
     }
 
     private void copyGradleWrapper(Path projectPath) throws IOException {
-        Path repoWrapperJar = findRepoFile("gradle/wrapper/gradle-wrapper.jar");
-        Path repoWrapperProps = findRepoFile("gradle/wrapper/gradle-wrapper.properties");
-        Path repoGradlew = findRepoFile("gradlew");
-        Path repoGradlewBat = findRepoFile("gradlew.bat");
-
-        Files.createDirectories(projectPath.resolve("gradle/wrapper"));
-
-        if (repoWrapperJar != null && Files.exists(repoWrapperJar)) {
-            Files.copy(repoWrapperJar, projectPath.resolve("gradle/wrapper/gradle-wrapper.jar"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
-        if (repoWrapperProps != null && Files.exists(repoWrapperProps)) {
-            Files.copy(repoWrapperProps, projectPath.resolve("gradle/wrapper/gradle-wrapper.properties"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } else {
-            String wrapperProps = "distributionBase=GRADLE_USER_HOME\n" +
-                                  "distributionPath=wrapper/dists\n" +
-                                  "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.5-bin.zip\n" +
-                                  "zipStoreBase=GRADLE_USER_HOME\n" +
-                                  "zipStorePath=wrapper/dists\n";
-            writeFile(projectPath.resolve("gradle/wrapper/gradle-wrapper.properties"), wrapperProps);
-        }
-
-        if (repoGradlew != null && Files.exists(repoGradlew)) {
-            Files.copy(repoGradlew, projectPath.resolve("gradlew"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } else {
-            writeFile(projectPath.resolve("gradlew"), generateGradlewScript());
-        }
-        if (repoGradlewBat != null && Files.exists(repoGradlewBat)) {
-            Files.copy(repoGradlewBat, projectPath.resolve("gradlew.bat"),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } else {
-            writeFile(projectPath.resolve("gradlew.bat"), generateGradlewBat());
-        }
-
-        try {
-            projectPath.resolve("gradlew").toFile().setExecutable(true);
-        } catch (Exception e) {
-            // Ignore on Windows
-        }
-    }
-
-    private Path findRepoFile(String relative) {
-        Path[] roots = {
-            Path.of(relative),
-            Path.of("..").resolve(relative),
-            Path.of("../..").resolve(relative)
+        String[] files = {
+            "gradlew",
+            "gradlew.bat",
+            "gradle/wrapper/gradle-wrapper.jar",
+            "gradle/wrapper/gradle-wrapper.properties"
         };
-        for (Path candidate : roots) {
-            if (Files.exists(candidate)) {
-                return candidate.toAbsolutePath().normalize();
-            }
+        for (String file : files) {
+            copyBundled("/wrapper/" + file, projectPath.resolve(file));
         }
-        return null;
+        projectPath.resolve("gradlew").toFile().setExecutable(true);
     }
 
-    private String generateGradlewScript() {
-        return "#!/bin/sh\n" +
-               "gradle \"$@\"\n";
+    /**
+     * Puts the engine this CLI was built with into the game, so the game never has to download one.
+     * Gradle finds a jar in a Maven folder only through its POM.
+     */
+    private void copyEngine(Path projectPath, String version) throws IOException {
+        String name = "transmute-core-" + version;
+        Path folder = projectPath.resolve("libs/games/transmute/transmute-core").resolve(version);
+        copyBundled("/engine/" + name + ".jar", folder.resolve(name + ".jar"));
+        writeFile(folder.resolve(name + ".pom"), """
+            <project>
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>games.transmute</groupId>
+              <artifactId>transmute-core</artifactId>
+              <version>%s</version>
+            </project>
+            """.formatted(version));
     }
 
-    private String generateGradlewBat() {
-        return "@echo off\n" +
-               "gradle %*\n";
+    private void copyBundled(String resource, Path target) throws IOException {
+        try (InputStream in = ProjectGenerator.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IOException("This CLI was built without " + resource);
+            }
+            Files.createDirectories(target.getParent());
+            Files.copy(in, target);
+        }
     }
 
     private void writeFile(Path path, String content) throws IOException {

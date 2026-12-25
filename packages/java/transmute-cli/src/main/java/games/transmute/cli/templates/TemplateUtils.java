@@ -32,9 +32,10 @@ public class TemplateUtils {
             version = '%s'
 
             repositories {
+                // An engine you published to Maven Local wins over the one this game was made with, in libs/.
                 mavenLocal()
+                maven { url = uri('libs') }
                 mavenCentral()
-                maven { url 'https://jitpack.io' }
             }
 
             java {
@@ -43,9 +44,7 @@ public class TemplateUtils {
             }
 
             dependencies {
-                // Prefer mavenLocal while developing the engine; JitPack for published tags.
                 implementation 'games.transmute:transmute-core:%s'
-                // implementation 'com.github.transmute-games.transmute-core:transmute-core:v%s'
                 testImplementation 'junit:junit:4.13.2'
             }
 
@@ -68,7 +67,6 @@ public class TemplateUtils {
             """.formatted(
                 vars.get("PACKAGE_NAME"),
                 vars.get("GAME_VERSION"),
-                vars.get("TRANSMUTE_VERSION"),
                 vars.get("TRANSMUTE_VERSION"),
                 vars.get("PACKAGE_NAME"),
                 vars.get("PACKAGE_NAME")
@@ -107,12 +105,13 @@ public class TemplateUtils {
 
             - `src/main/java` - Java source files
             - `src/main/resources` - Game assets (images, sounds, etc.)
+            - `libs` - The Transmute Core engine this game was made with
 
             ## Dependencies
 
-            This project uses Transmute Core via [JitPack](https://jitpack.io). The dependency is automatically
-            configured in `build.gradle`. JitPack builds artifacts directly from GitHub releases, so no
-            additional authentication or setup is required.
+            You need Java 17 or higher. The first `./gradlew` command downloads Gradle, so it needs an internet
+            connection. Keep `gradlew`, `gradlew.bat`, `gradle/` and `libs/` with the project: they let it build on
+            a computer that has neither Gradle nor the engine.
 
             ## Documentation
 

@@ -139,7 +139,9 @@ my-game/
 ├── gradlew.bat           # Gradle wrapper (Windows)
 ├── gradle/
 │   └── wrapper/
+│       ├── gradle-wrapper.jar
 │       └── gradle-wrapper.properties
+├── libs/                  # The engine this game was made with
 ├── src/
 │   ├── main/
 │   │   ├── java/
@@ -170,9 +172,9 @@ cd my-game
 ## Requirements
 
 - Java 17 or higher
-- Internet connection (for downloading Transmute Core from JitPack)
+- Internet connection the first time a game runs (its Gradle wrapper downloads Gradle)
 
-Generated projects automatically download Transmute Core from [JitPack](https://jitpack.io) - no manual setup required!
+You do not need Gradle installed. Every new game carries its own Gradle wrapper and the Transmute Core engine it was made with, so keep `gradlew`, `gradlew.bat`, `gradle/` and `libs/` with the project.
 
 ## Development
 
@@ -267,15 +269,11 @@ cd quest
    # Or just open a new terminal
    ```
 
-### "Could not resolve: com.github.transmute-games.transmute-core:transmute-core"
+### "gradle: not found" or "Could not find games.transmute:transmute-core"
 
-This usually means:
+The game was made with CLI 1.0.6 or earlier, which left out the Gradle wrapper and the engine. Install the latest CLI, make a new game, and copy your `src/` folder into it.
 
-1. No internet connection (JitPack requires internet to download dependencies)
-2. The specified version doesn't exist - check [available releases](https://github.com/transmute-games/transmute-core/releases)
-3. JitPack is building the artifact for the first time (can take 1-2 minutes)
-
-You can check the build status at: `https://jitpack.io/#transmute-games/transmute-core`
+If a newer game reports the second message, its `libs/` folder is missing. Copy it from another new game.
 
 ### Permission Denied (gradlew)
 

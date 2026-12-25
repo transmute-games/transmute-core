@@ -35,7 +35,7 @@ cd my-game
 ./gradlew run
 ```
 
-Available templates are `basic`, `platformer`, and `rpg`. The CLI requires Java 17. Generated games resolve the engine from Maven Local or JitPack; internet access is required on the first dependency download.
+Available templates are `basic`, `platformer`, and `rpg`. The CLI and its games need Java 17, but not Gradle: each game carries its own Gradle wrapper and, in `libs/`, the engine it was made with. The first `./gradlew` command downloads Gradle, so it needs internet access. On Windows, run `.\gradlew.bat run`. An engine you publish to Maven Local wins over the one in `libs/`.
 
 ## Make it yours
 
@@ -53,7 +53,7 @@ Read [game lifecycle](api/game.md) for configuration and callbacks, then [assets
 ## Troubleshooting
 
 - **Java not found:** run `flox activate`, then `java -version`.
-- **Dependency unavailable:** publish the engine locally with the command above; the examples use `mavenLocal()`.
+- **Dependency unavailable:** for the examples, publish the engine locally with the command above; they use `mavenLocal()`. For a game made with the CLI, check that `libs/` is still in the project.
 - **No display:** run `verifyHeadless` instead of `run`.
 - **CLI not found:** add the directory containing the wrapper to your PATH.
 - **Missing resource:** check the path and case under `src/main/resources/`; classpath paths do not start with that directory name.

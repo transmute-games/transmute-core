@@ -9,9 +9,25 @@ application {
     mainClass = 'games.transmute.cli.TransmuteCLI'
 }
 
+configurations {
+    engine
+}
+
 dependencies {
-    // No dependencies on core - CLI is standalone
-    // Uses templates to generate projects that depend on core
+    // Shipped as a file for new games to use; the CLI's own code never calls the engine.
+    engine project(':transmute-core')
+}
+
+processResources {
+    into('engine') {
+        from configurations.engine
+    }
+    into('wrapper') {
+        from rootProject.files('gradlew', 'gradlew.bat')
+    }
+    into('wrapper/gradle/wrapper') {
+        from rootProject.file('gradle/wrapper')
+    }
 }
 
 // Create a fat JAR for distribution
@@ -32,6 +48,12 @@ task fatJar(type: Jar) {
     }
     
     with jar
+}
+
+test {
+    // NewGameTest runs the JAR people download, not the classes beside it.
+    inputs.file fatJar.archiveFile
+    systemProperty 'transmute.cli.jar', fatJar.archiveFile.get().asFile.path
 }
 
 // Task to create distributable CLI
