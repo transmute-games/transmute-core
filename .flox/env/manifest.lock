@@ -35,7 +35,7 @@
       "PUPPETEER_SKIP_DOWNLOAD": "true"
     },
     "hook": {
-      "on-activate": "  export PLAYWRIGHT_BROWSERS_PATH=\"$FLOX_ENV_PROJECT/.cache/ms-playwright\"\n  export JAVA_HOME\n  JAVA_HOME=\"$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.home = //p')\"\n  # The Linux container (which sets CI) and Bellows' disposable checkout\n  # (BELLOWS_VERIFY_TREE) skip this write: the hooks path is only for local\n  # checkouts that commit.\n  if [ -z \"${CI:-}\" ] && [ -z \"${BELLOWS_VERIFY_TREE:-}\" ]; then\n    git -C \"$FLOX_ENV_PROJECT\" config core.hooksPath .githooks\n  fi\n"
+      "on-activate": "  export PLAYWRIGHT_BROWSERS_PATH=\"$FLOX_ENV_PROJECT/.cache/ms-playwright\"\n  export JAVA_HOME\n  JAVA_HOME=\"$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.home = //p')\"\n  # The Linux container sets CI, and Bellows' disposable checkout is on a\n  # detached HEAD; neither skips the write for a clone that commits, which is\n  # the only one that needs the hooks path.\n  if [ -z \"${CI:-}\" ] && git -C \"$FLOX_ENV_PROJECT\" symbolic-ref -q HEAD; then\n    git -C \"$FLOX_ENV_PROJECT\" config core.hooksPath .githooks\n  fi\n"
     },
     "options": {},
     "services": {
