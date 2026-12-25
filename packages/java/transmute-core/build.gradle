@@ -110,4 +110,9 @@ task devBuild {
 test {
     // The engine promises that its checks need no display, so its own tests run without one.
     systemProperty 'java.awt.headless', 'true'
+
+    // DocumentedExamplesTest compiles code out of these; undeclared, an edit to them would leave the tests up to date.
+    inputs.files('README.md', rootProject.file('docs/tutorials/02-sprites-and-animation.md'))
+        .withPropertyName('documentedExamples')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
