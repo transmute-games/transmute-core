@@ -13,7 +13,6 @@ class Kit {
             LEAF = 0xFFB7D99E,
             GOLD = 0xFFDCC78D,
             PAPER = 0xFFF7F7F2,
-            SAGE = 0xFFCAD3C3,
             DIM = 0xFF8A9A80,
             PANEL = 0xFF17231A;
     // The engine's default font finds each glyph by its place in this string, so the two must
@@ -31,20 +30,18 @@ class Kit {
                 + " U1111111111110E V11111111110A04 W11111115151B11 X11110A040A1111 Y11110A04040404"
                 + " Z1F01020408101F a00000E010F110F b10101E1111111E c00000E1110110E d01010F1111110F"
                 + " e00000E111F100E f0C101810101010 g00000F1111110F010E h10101E11111111"
-                + " i10001010101010 j08000808080808081000 k10101214181412 l10101010101010"
-                + " m00001A15151515 n00001E11111111 o00000E1111110E p00001E1111111E1010"
-                + " q00000F1111110F0101 r00001618101010 s00000F100E011E t10103810101018"
-                + " u0000111111110F v000011110A0A04 w0000111515150A x0000110A040A11"
-                + " y0000111111110F010E z00001F0204081F 00E11131519110E 1080818080808081C"
+                + " i10001010101010 k10101214181412 l10101010101010 m00001A15151515 n00001E11111111"
+                + " o00000E1111110E p00001E1111111E1010 q00000F1111110F0101 r00001618101010"
+                + " s00000F100E011E  u0000111111110F v000011110A0A04 w0000111515150A"
+                + " x0000110A040A11 y0000111111110F010E z00001F0204081F 00E11131519110E"
                 + " 20E11010204081F 31F02040201110E 402060A121F0202 51F101E0101110E 60608101E11110E"
                 + " 71F010204080808 80E11110E11110E 90E11110F01020C ;00080000000810 '08080000000000"
                 + " \"14140000000000 !10101010100010 @0E11171517100E #0A0A1F0A1F0A0A"
-                + " $040F140E051E04 %18190204081303 ^040A1100000000 &0C12140815120D *0015"
-                + " 0E1F0E1500 (08101010101008 )10080808080810 -0000001C000000 +0004041F040400"
-                + " _0000000000001F =00001F001F0000 ~00000815020000 .00000000000010"
-                + " ,0000000000080810 <04081008040000 >10080408100000 ?0E110102040004"
-                + " /01020204080810 \\10080804020201 [18101010101018 ]18080808080818"
-                + " |10101010101010 :00001000001000 ";
+                + " $040F140E051E04 %18190204081303 ^040A1100000000 &0C12140815120D (08101010101008"
+                + " )10080808080810 -0000001C000000 +0004041F040400 _0000000000001F =00001F001F0000"
+                + " ~00000815020000 .00000000000010 ,0000000000080810 <04081008040000"
+                + " >10080408100000 ?0E110102040004 /01020204080810 \\10080804020201"
+                + " [18101010101018 ]18080808080818 |10101010101010 :00001000001000 ";
 
     static int[] rows(char c) {
         int i = 0;
@@ -98,8 +95,7 @@ class Kit {
     /** Each string is drawn once and reused: the engine's font scales every glyph on every call. */
     static void text(Context c, String s, int x, int y, int col, int k) {
         if (s.isBlank()) return;
-        stamp(
-                c,
+        c.renderBitmap(
                 TX.computeIfAbsent(
                         s + "|" + col + "|" + k,
                         q -> {
@@ -111,19 +107,6 @@ class Kit {
                         }),
                 x,
                 y);
-    }
-
-    static void stamp(Context c, Bitmap b, int x, int y) {
-        int[] d = b.getData();
-        int w = b.getWidth(), h = b.getHeight();
-        for (int j = 0; j < h; j++)
-            for (int i = 0; i < w; i++)
-                if (d[j * w + i] >>> 31 == 1
-                        && x + i >= 0
-                        && y + j >= 0
-                        && x + i < c.getWidth()
-                        && y + j < c.getHeight())
-                    c.getPixels()[(y + j) * c.getWidth() + x + i] = d[j * w + i];
     }
 
     static void text(Context c, String s, int x, int y, int col) {
@@ -145,10 +128,6 @@ class Kit {
     static void panel(Context c, int x, int y, int w, int h, int fill, int edge) {
         c.renderFilledRectangle(x + 1, y + 1, w - 2, h - 2, fill);
         frame(c, x, y, w, h, edge);
-    }
-
-    static void blit(Context c, Context s, int x, int y) {
-        stamp(c, new Bitmap(s.getImage()), x, y);
     }
 
     static int mix(int a, int b, double t) {

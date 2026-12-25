@@ -5,7 +5,6 @@ import java.util.*;
 import javax.imageio.ImageIO;
 
 class SheetArt {
-    // ---- sprite sheet
     static BufferedImage S;
     static final Map<Character, Integer> P = new HashMap<>();
 
@@ -43,18 +42,7 @@ class SheetArt {
                                 || (y < H - 1 && a[x][y + 1]))) px(X + x, Y + y, col);
     }
 
-    static void flip(int cx, int cy, int dx, int dy) {
-        for (int y = 0; y < 16; y++)
-            for (int x = 0; x < 16; x++)
-                px(dx * 16 + x, dy * 16 + y, S.getRGB(cx * 16 + 15 - x, cy * 16 + y));
-    }
-
-    static final int[][] BIO = {
-        {0xFFA5B47C, 0xFF647554, 0xFF45513D, 0xFF566149},
-        {0xFFEBCB8B, 0xFFC08F55, 0xFF85603C, 0xFF9C7348},
-        {0xFFF1F6F4, 0xFF9DB7C2, 0xFF5C7685, 0xFF6F8B9A},
-        {0xFFA08BD0, 0xFF5B4B87, 0xFF362C55, 0xFF4A3D70}
-    };
+    static final int[] MEADOW = {0xFFA5B47C, 0xFF647554, 0xFF45513D, 0xFF566149};
 
     static void palette() {
         int K = 0xFF141D18;
@@ -71,16 +59,8 @@ class SheetArt {
         P.put('r', 0xFFD9705C);
         P.put('R', 0xFFA84A42);
         P.put('b', 0xFF6FA8C9);
-        P.put('B', 0xFF4C7F9F);
         P.put('t', 0xFF8C6B45);
-        P.put('T', 0xFF6A4E32);
         P.put('l', 0xFF7FA365);
-        P.put('L', 0xFF5F8450);
-        P.put('s', 0xFFB9C2B0);
-        P.put('m', 0xFF9BCB74);
-        P.put('M', 0xFF6F9F55);
-        P.put('v', 0xFFC9B6F2);
-        P.put('V', 0xFF8A74C4);
     }
 
     static void writeSheet(File f) throws Exception {
@@ -190,47 +170,7 @@ class SheetArt {
                 "RRRRRRRRRRRRR");
         outline(12, 0, 1, 1, K);
         outline(13, 0, 1, 1, K);
-        art(
-                14,
-                0,
-                3,
-                1,
-                "s.........",
-                "sgggggg...",
-                "sggggggggg",
-                "sgggggg...",
-                "sggg......",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........");
-        art(
-                15,
-                0,
-                3,
-                1,
-                "s.........",
-                "sggg......",
-                "sgggggg...",
-                "sggggggggg",
-                "sgggggg...",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........",
-                "s.........");
-        // seen from above: down, up, side
+        // seen from above: down, side
         String[]
                 dn =
                         {
@@ -241,20 +181,6 @@ class SheetArt {
                             "..fkffffkf..",
                             "..fkffffkf..",
                             "...ffffff...",
-                            "..gggggggg..",
-                            ".cgggggggGc.",
-                            ".cggggggGGc.",
-                            "..gggggGGG.."
-                        },
-                up =
-                        {
-                            "...cccccc...",
-                            "..cccccccc..",
-                            "..cccccccc..",
-                            "..cccccccc..",
-                            "..cccccccc..",
-                            "..ccccccCC..",
-                            "...CCCCCC...",
                             "..gggggggg..",
                             ".cgggggggGc.",
                             ".cggggggGGc.",
@@ -278,30 +204,25 @@ class SheetArt {
                 l2 = {"...cc..gGG..", "........cc.."},
                 s1 = {"..ggg..gg...", "..cc....cc.."},
                 s2 = {"....gggg....", "....cccc...."};
-        String[][] bod = {dn, dn, up, up, sd, sd}, leg = {l1, l2, l1, l2, s1, s2};
-        for (int i = 0; i < 6; i++) {
-            art(i, 1, 2, 1, bod[i]);
-            art(i, 1, 2, 12, leg[i]);
-            outline(i, 1, 1, 1, K);
+        // Cells 2 and 3 stay empty: the village never walks up.
+        int[] col = {0, 1, 4, 5};
+        String[][] bod = {dn, dn, sd, sd}, leg = {l1, l2, s1, s2};
+        for (int i = 0; i < 4; i++) {
+            art(col[i], 1, 2, 1, bod[i]);
+            art(col[i], 1, 2, 12, leg[i]);
+            outline(col[i], 1, 1, 1, K);
         }
-        flip(4, 1, 6, 1);
-        flip(5, 1, 7, 1);
-        for (int b = 0; b < 4; b++) {
-            int[] q = BIO[b];
-            int y = (2 + 2 * b) * 16;
-            rc(0, y, 16, 16, q[1]);
-            rc(0, y, 16, 4, q[0]);
-            for (int x = 0; x < 16; x += 4)
-                rc(x + (b == 3 ? 1 : 0), y + 4, 2, 1 + ((x / 4) & 1), q[0]);
-            rc(0, y + 13, 16, 3, q[2]);
-            for (int x = 1; x < 16; x += 5) rc(x, y + 12, 2, 1, q[2]);
-            rc(16, y, 16, 16, q[2]);
-            rc(18, y + 4, 4, 3, q[3]);
-            rc(26, y + 10, 4, 3, q[3]);
-            rc(32, y, 16, 16, q[2]);
-            rc(36, y + 9, 3, 2, q[3]);
-            rc(43, y + 2, 2, 2, q[3]);
-        }
+        rc(0, 32, 16, 16, MEADOW[1]);
+        rc(0, 32, 16, 4, MEADOW[0]);
+        for (int x = 0; x < 16; x += 4) rc(x, 36, 2, 1 + ((x / 4) & 1), MEADOW[0]);
+        rc(0, 45, 16, 3, MEADOW[2]);
+        for (int x = 1; x < 16; x += 5) rc(x, 44, 2, 1, MEADOW[2]);
+        rc(16, 32, 16, 16, MEADOW[2]);
+        rc(18, 36, 4, 3, MEADOW[3]);
+        rc(26, 42, 4, 3, MEADOW[3]);
+        rc(32, 32, 16, 16, MEADOW[2]);
+        rc(36, 41, 3, 2, MEADOW[3]);
+        rc(43, 34, 2, 2, MEADOW[3]);
         // meadow: tuft, flower, tree
         int y = 32;
         rc(48 + 3, y + 12, 1, 4, 0xFF8FBF6A);
@@ -322,12 +243,8 @@ class SheetArt {
         rc(tx + 6, y + 9, 4, 2, 0xFF8FAC7E);
         rc(tx + 20, y + 11, 4, 2, 0xFF8FAC7E);
         outline(8, 2, 2, 2, 0xFF1B261C);
-        // desert: stone, cactus
+        // desert: cactus
         y = 64;
-        rc(48 + 4, y + 12, 8, 4, 0xFFC08F55);
-        rc(48 + 5, y + 11, 5, 1, 0xFFEBCB8B);
-        rc(64 + 6, y + 10, 4, 6, 0xFF6F9F55);
-        rc(64 + 7, y + 8, 2, 2, 0xFFD9705C);
         rc(tx + 13, y + 4, 7, 28, 0xFF6F9F55);
         rc(tx + 14, y + 4, 2, 28, 0xFF8FBF6A);
         rc(tx + 5, y + 12, 4, 9, 0xFF6F9F55);
@@ -336,12 +253,8 @@ class SheetArt {
         rc(tx + 19, y + 14, 8, 4, 0xFF5C8A48);
         rc(tx + 15, y + 2, 3, 2, 0xFFD9705C);
         outline(8, 4, 2, 2, 0xFF3A2A1C);
-        // snow: drift, snowman-ish stone, pine
+        // snow: pine
         y = 96;
-        rc(48 + 3, y + 13, 10, 3, 0xFFF1F6F4);
-        rc(48 + 5, y + 12, 5, 1, 0xFFFFFFFF);
-        rc(64 + 5, y + 11, 6, 5, 0xFF9DB7C2);
-        rc(64 + 5, y + 10, 5, 2, 0xFFF1F6F4);
         rc(tx + 14, y + 27, 4, 5, 0xFF6A4E32);
         int[][] tier = {{12, 3, 8}, {9, 9, 14}, {6, 15, 20}, {3, 21, 26}};
         for (int[] q : tier) {
@@ -351,13 +264,8 @@ class SheetArt {
             rc(tx + q[0] + q[2] - 3, y + q[1] + 1, 3, 1, 0xFFD6E4E6);
         }
         outline(8, 6, 2, 2, 0xFF24343C);
-        // cave: small crystal, mushroom, big crystal
+        // cave: crystal
         y = 128;
-        rc(48 + 5, y + 9, 3, 7, 0xFFC9B6F2);
-        rc(48 + 8, y + 12, 3, 4, 0xFF8A74C4);
-        rc(64 + 7, y + 11, 2, 5, 0xFFE9E2F7);
-        rc(64 + 4, y + 8, 8, 3, 0xFF6FD0C0);
-        rc(64 + 5, y + 7, 6, 1, 0xFF6FD0C0);
         for (int i = 0; i < 24; i++) {
             int w = Math.min(8, 2 + i / 2);
             rc(tx + 15 - w / 2, y + 8 + i, w, 1, 0xFF9A84DA);
@@ -370,7 +278,7 @@ class SheetArt {
             rc(tx + 24 - w / 2, y + 18 + i, 1, 1, 0xFFC9B6F2);
         }
         outline(8, 8, 2, 2, 0xFF1C1631);
-        // from above: grass, tuft, path, water x2, fence, bush tree, flowers, chest closed/open
+        // from above: grass, tuft, path, water x2, bush tree, flowers, chest
         int g = 0xFF6F9A58, g2 = 0xFF7FAB65;
         y = 160;
         for (int i = 0; i < 10; i++) rc(i * 16, y, 16, 16, g);
@@ -387,10 +295,6 @@ class SheetArt {
             rc(48 + 16 * i + (i == 0 ? 2 : 7), y + 4, 5, 1, 0xFF8CC3DD);
             rc(48 + 16 * i + (i == 0 ? 9 : 3), y + 11, 4, 1, 0xFF8CC3DD);
         }
-        rc(80, y + 4, 16, 3, 0xFFB08B5C);
-        rc(80, y + 10, 16, 3, 0xFFB08B5C);
-        rc(80 + 2, y + 2, 3, 13, 0xFFCBA672);
-        rc(80 + 11, y + 2, 3, 13, 0xFFCBA672);
         rc(96 + 7, y + 11, 3, 5, 0xFF6A4E32);
         rc(96 + 3, y + 1, 10, 11, 0xFF3F6B40);
         rc(96 + 1, y + 3, 14, 7, 0xFF3F6B40);
@@ -402,9 +306,6 @@ class SheetArt {
         rc(128 + 2, y + 4, 12, 10, 0xFF8C5A34);
         rc(128 + 2, y + 4, 12, 4, 0xFFB87A44);
         rc(128 + 7, y + 7, 2, 3, 0xFFF2D77E);
-        rc(144 + 2, y + 7, 12, 7, 0xFF8C5A34);
-        rc(144 + 2, y + 3, 12, 3, 0xFFB87A44);
-        rc(144 + 4, y + 6, 8, 2, 0xFFF2D77E);
         // house 48 x 48 at cells 11..13, 10..12
         int hx = 176;
         rc(hx + 4, y + 20, 40, 28, 0xFFE6DABB);

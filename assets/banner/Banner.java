@@ -58,12 +58,6 @@ class Banner extends TransmuteCore {
                         .build());
     }
 
-    int total() {
-        int s = 0;
-        for (int l : LEN) s += l;
-        return s;
-    }
-
     Scene[] sc;
     int cur = -1;
     Context v = new Context(288, 192);
@@ -167,7 +161,7 @@ class Banner extends TransmuteCore {
                 .registerAndLoad()
                 .ensureDefaultFont();
         Kit.kern();
-        Art.at = SpriteAtlas.from(new Bitmap(Image.load(Banner.class, "images/sheet.png")), 16);
+        Art.at = SpriteAtlas.fromAsset(getManager().getAssetManager(), "sheet", 16);
     }
 
     public void update(Manager m, double d) {
@@ -235,7 +229,7 @@ class Banner extends TransmuteCore {
         v.clear(0xFF000000);
         v.setFont(Font.defaultFont);
         sc[cur].render(v, lt);
-        Kit.stamp(c, new Bitmap(v.getImage()), 105, 7);
+        c.renderBitmap(new Bitmap(v.getImage()), 105, 7);
         Kit.frame(c, 104, 6, 290, 194, Kit.LEAF);
         c.renderFilledRectangle(104, 206, 290, 1, 0xFF24352A);
         int w = 290 * lt / LEN[cur];
@@ -247,19 +241,11 @@ class Banner extends TransmuteCore {
      * The banner's pixels are 4 times as large in the files. A starter's own pixels are 3 times as
      * large instead, so it fills 240 by 180 banner pixels and its 8 pixel lettering stays readable.
      */
-    void write(int[] p, ByteBuffer out) {
+    void enlarge(Context frame, Context big) {
+        big.renderBitmap(new Bitmap(frame.getImage()), 0, 0, 1f, (float) SCALE);
         Bitmap s = ((Starters) sc[6]).showing;
-        out.clear();
-        for (int y = 0; y < H * SCALE; y++)
-            for (int x = 0; x < W * SCALE; x++) {
-                int q = p[y / SCALE * W + x / SCALE];
-                if (cur == 6 && s != null) {
-                    int gx = x - (105 + Starters.X) * SCALE, gy = y - (7 + Starters.Y) * SCALE;
-                    if (gx >= 0 && gy >= 0 && gx < s.getWidth() * 3 && gy < s.getHeight() * 3)
-                        q = s.getData()[gy / 3 * s.getWidth() + gx / 3];
-                }
-                out.putInt(q | 0xFF000000);
-            }
+        if (cur == 6 && s != null)
+            big.renderBitmap(s, (105 + Starters.X) * SCALE, (7 + Starters.Y) * SCALE, 1f, 3f);
     }
 
     /** Arguments: the folder holding lang/ and starters/, and where the raw BGRA frames go. */
@@ -273,12 +259,15 @@ class Banner extends TransmuteCore {
         try (GameHarness h = GameHarness.of(() -> made[0] = new Banner());
                 OutputStream os = new FileOutputStream(a[1])) {
             Banner b = made[0];
+            Context big = new Context(W * SCALE, H * SCALE);
             ByteBuffer out =
                     ByteBuffer.allocate(W * SCALE * H * SCALE * 4).order(ByteOrder.LITTLE_ENDIAN);
             for (int i = 0, n = Arrays.stream(LEN).sum(); i < n; i++) {
                 h.step(1);
                 if (i % EVERY == 0) {
-                    b.write(((Context) h.renderer()).getPixels(), out);
+                    b.enlarge((Context) h.renderer(), big);
+                    out.clear();
+                    for (int pixel : big.getPixels()) out.putInt(pixel | 0xFF000000);
                     os.write(out.array());
                 }
             }

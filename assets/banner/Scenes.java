@@ -82,8 +82,7 @@ class Meadow implements Scene {
                                 : new int[] {
                                     160, 160, 160, 144, 128, 128, -1, -1, 112, 112, 112, -1, 128,
                                     144, 160, 160, 160, 160
-                                },
-                        new int[18]);
+                                });
         h = new Hero(sound ? 6 : 10, L - 40, sound ? 1.9f : 1.5f);
         trail.clear();
         coins = new ArrayList<>();
@@ -106,7 +105,7 @@ class Meadow implements Scene {
             in.clear();
             in.holdKey(KeyEvent.VK_RIGHT);
         }
-        if (h.needJump(g.solids, 1)) Art.tap(in, KeyEvent.VK_SPACE);
+        if (h.needJump(g.solids)) Art.tap(in, KeyEvent.VK_SPACE);
         if (h.b.getX() > 268) in.releaseKey(KeyEvent.VK_RIGHT);
     }
 
@@ -193,10 +192,9 @@ class Village implements Scene {
     World w;
     Camera cam;
     World.Actor hero;
-    int dir, coins;
+    int dir;
     final int[][] coinAt = {{17, 7}, {17, 10}, {20, 15}, {24, 15}};
     boolean[] got;
-    int gt;
     static GameSpec spec;
     int[][] route = {{1, 0, 64}, {0, 1, 88}, {1, 0, 80}};
     boolean mv;
@@ -218,7 +216,6 @@ class Village implements Scene {
                             a -> {
                                 if (!got[k]) {
                                     got[k] = true;
-                                    coins++;
                                 }
                             }));
         }
@@ -229,10 +226,7 @@ class Village implements Scene {
         int k = t;
         for (int[] r : route) {
             if (k < r[2]) {
-                in.holdKey(
-                        r[0] > 0
-                                ? KeyEvent.VK_RIGHT
-                                : r[1] > 0 ? KeyEvent.VK_DOWN : KeyEvent.VK_UP);
+                in.holdKey(r[0] > 0 ? KeyEvent.VK_RIGHT : KeyEvent.VK_DOWN);
                 return;
             }
             k -= r[2];
@@ -242,7 +236,7 @@ class Village implements Scene {
     public void update(Manager m, int t) {
         var in = m.getInputHandler();
         int dx = in.isKeyHeld(KeyEvent.VK_RIGHT) ? 2 : 0,
-                dy = in.isKeyHeld(KeyEvent.VK_DOWN) ? 2 : in.isKeyHeld(KeyEvent.VK_UP) ? -2 : 0;
+                dy = in.isKeyHeld(KeyEvent.VK_DOWN) ? 2 : 0;
         mv = dx != 0 || dy != 0;
         if (dx != 0) {
             hero.tryMove(dx, 0);
@@ -250,7 +244,7 @@ class Village implements Scene {
         }
         if (dy != 0) {
             hero.tryMove(0, dy);
-            dir = dy > 0 ? 0 : 2;
+            dir = 0;
         }
         w.update(m, 1);
         cam.lookAt(hero.getX() + 8, hero.getY() + 8);
@@ -294,27 +288,20 @@ class Village implements Scene {
     }
 
     public void render(Context c, int t) {
-        Context v = new Context(320, 224);
         int ox = (int) cam.getX(), oy = (int) cam.getY();
         for (int y = oy / 16; y <= oy / 16 + 12 && y < w.getRows(); y++)
             for (int x = ox / 16; x <= ox / 16 + 18 && x < w.getCols(); x++)
-                tile(v, x, y, x * 16 - ox + 16, y * 16 - oy + 16, t);
+                tile(c, x, y, x * 16 - ox, y * 16 - oy, t);
         for (int[] h : new int[][] {{6, 1}, {12, 1}, {21, 11}}) {
-            int hx = h[0] * 16 - ox + 16, hy = h[1] * 16 - oy + 16;
-            Art.big(v, 11, 10, 3, 3, hx, hy);
+            int hx = h[0] * 16 - ox, hy = h[1] * 16 - oy;
+            Art.big(c, 11, 10, 3, 3, hx, hy);
         }
         for (int i = 0; i < 4; i++)
             if (!got[i])
-                Art.d(
-                        v,
-                        6 + (t / 7) % 4,
-                        0,
-                        coinAt[i][0] * 16 - ox + 16,
-                        coinAt[i][1] * 16 - oy + 16);
-        int kx = 27 * 16 - ox + 8, ky = 8 * 16 - oy + 16;
-        Art.d(v, 8, 10, kx, ky);
-        Art.d(v, dir + (mv ? (t / 7) % 2 : 0), 1, hero.getX() - ox + 16, hero.getY() - oy + 13);
-        Kit.stamp(c, new Bitmap(v.getImage()).getRegionAsBitmap(16, 16, 304, 208), 0, 0);
+                Art.d(c, 6 + (t / 7) % 4, 0, coinAt[i][0] * 16 - ox, coinAt[i][1] * 16 - oy);
+        int kx = 27 * 16 - ox - 8, ky = 8 * 16 - oy;
+        Art.d(c, 8, 10, kx, ky);
+        Art.d(c, dir + (mv ? (t / 7) % 2 : 0), 1, hero.getX() - ox, hero.getY() - oy - 3);
         int mx = 202, my = 138;
         Kit.panel(
                 c, mx - 3, my - 3, w.getCols() * 2 + 6, w.getRows() * 2 + 6, 0xFF1B2A20, Kit.PAPER);
@@ -343,7 +330,6 @@ class Screens implements Scene {
     Meadow play = new Meadow(false);
     int now;
     final TransmuteCore owner;
-    SimulatedInput in;
 
     Screens(TransmuteCore o) {
         owner = o;
@@ -475,16 +461,16 @@ class Screens implements Scene {
 class Playtest implements Scene {
     static String SRC =
             "0 hold RIGHT\n"
-                + "16 press SPACE\n"
-                + "24 release SPACE\n"
-                + "62 press SPACE\n"
-                + "108 release RIGHT\n"
-                + "114 idle\n";
+                    + "16 press SPACE\n"
+                    + "24 release SPACE\n"
+                    + "62 press SPACE\n"
+                    + "108 release RIGHT\n"
+                    + "114 idle\n";
     PlaytestScript ps;
     Ground g;
     Hero h;
     List<Coin> coins;
-    int jumped, landed;
+    int jumped;
     Context last;
 
     public void reset() {
@@ -493,14 +479,10 @@ class Playtest implements Scene {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        g =
-                new Ground(
-                        160,
-                        new int[] {128, 128, 128, 112, 112, 112, 128, -1, 128, 128, 128, 128},
-                        new int[12]);
+        g = new Ground(160, new int[] {128, 128, 128, 112, 112, 112, 128, -1, 128, 128, 128, 128});
         h = new Hero(8, 113, 1.35f);
         coins = new ArrayList<>(List.of(new Coin(58, 74), new Coin(112, 62), new Coin(142, 101)));
-        jumped = landed = -1;
+        jumped = -1;
     }
 
     public void drive(SimulatedInput in, int t) {
@@ -516,11 +498,9 @@ class Playtest implements Scene {
     }
 
     public void update(Manager m, int t) {
-        boolean was = h.b.isOnGround();
         h.update(m, g.solids);
         for (Coin k : coins) k.hit(h.b.getX(), h.b.getY(), t);
         if (t > 16 && jumped < 0 && !h.b.isOnGround()) jumped = t;
-        if (t > 62 && landed < 0 && h.b.isOnGround() && !was) landed = t;
     }
 
     boolean pixel(int t) {
@@ -533,7 +513,6 @@ class Playtest implements Scene {
         c.renderFilledRectangle(0, 0, 288, 192, 0xFF0F1A13);
         Kit.text(c, "walk.script", 8, 7, Kit.DIM);
         int i = 0;
-        List<PlaytestScript.Step> st = ps.getSteps();
         String[] ln = SRC.trim().split("\n");
         int cur = 0;
         for (int k = 0; k < ln.length; k++) if (Integer.parseInt(ln[k].split(" ")[0]) <= t) cur = k;
@@ -559,7 +538,7 @@ class Playtest implements Scene {
         for (Coin k : coins) k.draw(v, t);
         h.draw(v, t);
         last = v;
-        Kit.blit(c, v, 109, 0);
+        c.renderBitmap(new Bitmap(v.getImage()), 109, 0);
         c.renderFilledRectangle(108, 0, 1, 192, Kit.EDGE);
         c.renderFilledRectangle(108, 160, 180, 1, Kit.EDGE);
         int got = 0;
@@ -646,7 +625,7 @@ class Languages implements Scene {
         for (int i = 0; i < 5; i++) {
             int x = i < 3 ? 9 + i * 92 : 55 + (i - 3) * 92, y = i < 3 ? 16 : 104;
             Kit.frame(c, x - 1, y - 1, 90, 58, Kit.LEAF);
-            Kit.stamp(c, new Bitmap(F.get(N[i])[(t * 2 / 3) % 96], 88, 56), x, y);
+            c.renderBitmap(new Bitmap(F.get(N[i])[(t * 2 / 3) % 96], 88, 56), x, y);
             Kit.text(c, L[i], x + 44 - Kit.tw(L[i], 1) / 2, y + 61, Kit.PAPER);
         }
     }

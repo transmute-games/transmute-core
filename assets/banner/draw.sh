@@ -48,8 +48,8 @@ java -Djava.awt.headless=true -cp "$work/classes:$work/res:$engine" \
   ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1600x888 -framerate 12 -i - \
     -c:v ffv1 "$work/frames.mkv"
 
-# Frame 66 is the village of the Worlds scene.
-ffmpeg -v error -y -i "$work/frames.mkv" -vf "select='eq(n,66)',format=rgb24" \
+# Frame 64 is the village of the Worlds scene.
+ffmpeg -v error -y -i "$work/frames.mkv" -vf "select='eq(n,64)',format=rgb24" \
   -frames:v 1 assets/banner.png
 ffmpeg -v error -y -i "$work/frames.mkv" -filter_complex \
   "format=rgb24,split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
