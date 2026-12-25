@@ -54,6 +54,11 @@ test {
     // NewGameTest runs the JAR people download, not the classes beside it.
     inputs.file fatJar.archiveFile
     systemProperty 'transmute.cli.jar', fatJar.archiveFile.get().asFile.path
+
+    // NewGameTest runs commands out of the README; undeclared, an edit to them would leave the tests up to date.
+    inputs.file('README.md')
+        .withPropertyName('documentedCommands')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Task to create distributable CLI

@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Games made with the CLI start with `./gradlew run` in any folder, without Gradle installed: the CLI carries the Gradle wrapper, with its Windows script, and the engine it was built with
 - The cookbook's manifest loads the sheet its sprite atlas example uses
 - Tutorial 2's walk and the cookbook's sprite atlas example animate at the speed they state and keep looping, instead of standing still
+- The CLI README's command for sharing a game works: `./gradlew distZip`, which every new game already has, replaces `./gradlew fatJar`, which none had
 
 ### Changed
 
