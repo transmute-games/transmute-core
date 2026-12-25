@@ -1,6 +1,6 @@
 // Intent: one local command publishes the CLI in place of the hosted release
-// workflows. It refuses a changed or outdated master, releases only engine or CLI
-// changes, keeps the five files the installers download, and a stopped run leaves
+// workflows. It refuses a changed or outdated master, releases only when something
+// that ships changed (the maintainer chose to count the Gradle wrapper and LICENSE), keeps the five files the installers download, and a stopped run leaves
 // no tag behind and can be run again.
 //
 // The real script runs against real git repositories. Only the tools that reach
@@ -14,6 +14,7 @@ import {
 } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   chmodSync,
   copyFileSync,
   existsSync,
@@ -75,6 +76,7 @@ if (args[1] === "list") {
 `,
 };
 const gradlew = `#!/bin/sh
+echo "gradlew $*" >> "$STUB/calls"
 test ! -e "$STUB/fail-build" || exit 1
 for arg; do case "$arg" in -PreleaseVersion=*) version="\${arg#*=}" ;; esac; done
 libs=packages/java/transmute-cli/build/libs
@@ -180,7 +182,8 @@ test("publishes the next version's five files from master's head", () => {
     git("ls-remote", "origin", "refs/tags/cli-v1.0.11").split("\t")[0],
   ).toBe(git("rev-parse", "HEAD"));
   expect(readFileSync(join(stub, "calls"), "utf8")).toBe(
-    "bellows verify --repository transmute-games/transmute-core --base origin/master --head HEAD --mode head --profile local\n",
+    "bellows verify --repository transmute-games/transmute-core --base origin/master --head HEAD --mode head --profile local\n" +
+      "gradlew clean :transmute-cli:test :transmute-cli:fatJar -PreleaseVersion=1.0.11\n",
   );
   const assets = join(stub, "assets/cli-v1.0.11");
   const names = ["LICENSE", "transmute", "transmute-cli.jar", "transmute.bat"];
@@ -223,19 +226,43 @@ test("refuses a copy that is behind origin's master", () => {
 test("stops when only other files changed since the last release", () => {
   git("tag", "--no-sign", "cli-v1.0.11");
   git("push", "-q", "origin", "cli-v1.0.11");
-  writeFileSync(join(stub, "releases.json"), "{}");
   commit("docs/notes.md");
   push();
 
   const result = release();
 
   expect(result.err).toContain(
-    "nothing under packages/ or contracts/ changed since cli-v1.0.11",
+    "nothing that ships in a release changed since cli-v1.0.11",
   );
   expect(result.code).not.toBe(0);
   expect(originTags()).toEqual([...released, "cli-v1.0.11"].sort());
   expect(existsSync(join(stub, "calls"))).toBe(false);
 });
+
+for (const path of [
+  "gradlew",
+  "gradlew.bat",
+  "gradle/wrapper/gradle-wrapper.properties",
+  "LICENSE",
+]) {
+  test(`releases a change to ${path} alone`, () => {
+    git("tag", "--no-sign", "cli-v1.0.11");
+    git("push", "-q", "origin", "cli-v1.0.11");
+    mkdirSync(dirname(join(work, path)), { recursive: true });
+    // Appended, so the stand-in gradlew still builds.
+    appendFileSync(join(work, path), "# updated\n");
+    git("add", "-A");
+    git("commit", "-qm", path);
+    push();
+
+    const result = release();
+
+    expect(result.code, result.err).toBe(0);
+    expect(originTags()).toEqual(
+      [...released, "cli-v1.0.11", "cli-v1.0.12"].sort(),
+    );
+  });
+}
 
 for (const [step, failure, reason] of [
   ["check", "fail-verify", ""],

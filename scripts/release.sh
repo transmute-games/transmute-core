@@ -4,6 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 repository=transmute-games/transmute-core
+# What a download holds: the CLI, the engine and Gradle wrapper packed into its jar, and the license.
+shipped=(packages contracts gradlew gradlew.bat gradle/wrapper LICENSE)
 
 die() {
   echo "release: $*" >&2
@@ -30,8 +32,8 @@ tag="$(git tag --points-at "$head" | { grep -Fx -f <(echo "$tags") || true; } | 
 if [[ -z "$tag" ]]; then
   latest="$(echo "$tags" | tail -n 1)"
   if [[ -n "$latest" ]]; then
-    changed="$(git diff --name-only "refs/tags/$latest" "$head" -- packages contracts)"
-    [[ -n "$changed" ]] || die "nothing under packages/ or contracts/ changed since $latest"
+    changed="$(git diff --name-only "refs/tags/$latest" "$head" -- "${shipped[@]}")"
+    [[ -n "$changed" ]] || die "nothing that ships in a release changed since $latest"
     tag="${latest%.*}.$((${latest##*.} + 1))"
   else
     tag=cli-v1.0.0
