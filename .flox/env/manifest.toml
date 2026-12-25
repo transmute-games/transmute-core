@@ -10,6 +10,7 @@ clang.pkg-path = "clang"
 cmake.pkg-path = "cmake"
 python312.pkg-path = "python312"
 gnumake.pkg-path = "gnumake"
+gnumake.pkg-group = "make"
 
 [vars]
 PUPPETEER_SKIP_DOWNLOAD = "true"
