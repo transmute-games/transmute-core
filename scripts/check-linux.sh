@@ -8,6 +8,12 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image="ghcr.io/catthehacker/ubuntu@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741"
+finish() {
+  local bytes
+  bytes="$(docker image inspect --format '{{.Size}}' "$image" 2>/dev/null || echo 0)"
+  echo "Linux check image: $((bytes / 1000000)) MB. Remove it with: docker image rm $image" >&2
+}
+trap finish EXIT
 # CI=1 skips the Flox hook's git config line, which needs a git repository the
 # container lacks.
 git -C "$root" ls-files -z -co --exclude-standard \

@@ -27,7 +27,7 @@ The engine group publishes `transmute-core` into `build/maven-local` inside the 
 
 ## Merge check
 
-Bellows profile `local` in `.bellows.yml` is the only merge check. The repository runs no hosted workflows. It runs the install, browser, docs, web, engine and linux checks. The linux check runs `scripts/check-linux.sh`, which runs the engine group in an Ubuntu container with Flox; it needs Docker running and adds about three minutes and up to 8 GB. Before merging, after committing:
+Bellows profile `local` in `.bellows.yml` is the only merge check. The repository runs no hosted workflows. It runs the install, browser, docs, web, engine and linux checks. The linux check runs `scripts/check-linux.sh`, which runs the engine group in an Ubuntu container with Flox; it needs Docker running and adds about three minutes and up to 8 GB. When it ends, it prints the image's size and the command that removes it, `docker image rm ghcr.io/catthehacker/ubuntu@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741`. Before merging, after committing:
 
 ```bash
 bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
