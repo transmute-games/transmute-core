@@ -69,7 +69,7 @@ public interface IAssetManager
      * Retrieves an audio asset.
      *
      * @param name The asset name.
-     * @return The audio clip.
+     * @return The audio clip, or null when none has that name.
      */
     Clip getAudio(String name);
 
@@ -77,7 +77,7 @@ public interface IAssetManager
      * Retrieves an image asset.
      *
      * @param name The asset name.
-     * @return The bitmap image.
+     * @return The bitmap image, or null when none has that name.
      */
     Bitmap getImage(String name);
 
@@ -85,7 +85,7 @@ public interface IAssetManager
      * Retrieves a font asset.
      *
      * @param name The asset name.
-     * @return The font spritesheet.
+     * @return The font spritesheet, or null when none has that name.
      */
     Spritesheet getFont(String name);
 

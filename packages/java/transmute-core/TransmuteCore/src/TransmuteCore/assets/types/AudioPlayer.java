@@ -43,7 +43,11 @@ public class AudioPlayer
         AssetManager assetManager = AssetManager.getGlobalInstance();
         if (assetManager == null) return;
         Clip clip = assetManager.getAudio(name);
-        if (clip == null) return;
+        if (clip == null)
+        {
+            Logger.warn("[%s]: No sound named [%s] is loaded", CLASS_NAME, name);
+            return;
+        }
         int gap = 0;
         Logger.debug("[%s]: Playing [%s]", CLASS_NAME, name);
         play(clip, gap);
@@ -133,6 +137,7 @@ public class AudioPlayer
     {
         AssetManager assetManager = AssetManager.getGlobalInstance();
         if (assetManager == null) return 0;
-        return assetManager.getAudio(name).getFrameLength();
+        Clip clip = assetManager.getAudio(name);
+        return clip == null ? 0 : clip.getFrameLength();
     }
 }

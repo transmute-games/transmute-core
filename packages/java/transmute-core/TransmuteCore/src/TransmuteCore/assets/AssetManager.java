@@ -1,5 +1,6 @@
 package TransmuteCore.assets;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
@@ -233,36 +234,40 @@ public class AssetManager implements IAssetManager
      * Grabs a audio resource from the Registrar.
      *
      * @param name the unique identifier of the asset.
-     * @return Audio resource.
+     * @return Audio resource, or null when none has that name.
      */
     @Override
     public synchronized Clip getAudio(String name)
     {
-        return (Clip) registrar.get(createKey(Audio.TYPE, name).toLowerCase()).getData();
+        Asset asset = registrar.get(createKey(Audio.TYPE, name));
+        return asset == null ? null : (Clip) asset.getData();
     }
 
     /**
      * Grabs an image resource from the Registrar.
      *
      * @param name the unique identifier of the asset.
-     * @return Image resource.
+     * @return Image resource, or null when none has that name.
      */
     @Override
     public synchronized Bitmap getImage(String name)
     {
-        return (Bitmap) registrar.get(createKey(Image.TYPE, name).toLowerCase()).getData();
+        Asset asset = registrar.get(createKey(Image.TYPE, name));
+        // Image assets hold a BufferedImage; callers get the engine's Bitmap view of it.
+        return asset == null ? null : new Bitmap((BufferedImage) asset.getData());
     }
 
     /**
      * Grabs a font resource from the Registrar.
      *
      * @param name the unique identifier of the asset.
-     * @return Font resource.
+     * @return Font resource, or null when none has that name.
      */
     @Override
     public synchronized Spritesheet getFont(String name)
     {
-        return (Spritesheet) registrar.get(createKey(Font.TYPE, name).toLowerCase()).getData();
+        Asset asset = registrar.get(createKey(Font.TYPE, name));
+        return asset == null ? null : (Spritesheet) asset.getData();
     }
 
     /**
