@@ -26,7 +26,7 @@ public class Font extends Asset
         defaultFont = new Font("$default", filePath,
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                         + "abcdefghijklmnopqrstuvwxyz"
-                        + "0123456789;'\"           \n"
+                        + "0123456789;'\"            \n"
                         + "!@#$%^&*()-+_=~.,<>?/\\[]|:", 4, 26, new Tuple2i(8, 10));
 
         defaultFont.addKerningRule("sxItrf<>?", 5, 0);
@@ -298,10 +298,9 @@ public class Font extends Asset
         int width = 0;
         for (int i = 0; i < text.length(); i++)
         {
-            int index = text.indexOf(text.charAt(i));
-            if (index < 0) continue;
+            char c = text.charAt(i);
+            if (glyphMap.indexOf(c) < 0) continue;
 
-            char c = text.charAt(index);
             KerningRule kerning = getKerningRuleFor(c);
             int glyphWidth = kerning.glyphWidth;
             if (scale != 1f)

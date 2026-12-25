@@ -101,11 +101,15 @@ public final class AssetPack
     public AssetPack ensureDefaultFont()
     {
         String path = fontPath != null ? fontPath : DEFAULT_FONT_RESOURCE;
-        if (Font.defaultFont == null)
+        if (Font.defaultFont == null || !Font.defaultFont.isLoaded())
         {
-            Font.initializeDefaultFont(path);
+            replaceDefaultFont(path);
             assetManager.load();
             Logger.info("AssetPack: default font loaded from %s", path);
+        }
+        else if (!assetManager.containsKey(Font.TYPE, "$default"))
+        {
+            assetManager.register(Font.defaultFont);
         }
         return this;
     }
@@ -135,7 +139,7 @@ public final class AssetPack
     {
         if (fontPath != null)
         {
-            Font.initializeDefaultFont(fontPath);
+            replaceDefaultFont(fontPath);
         }
         for (Map.Entry<String, String> entry : images.entrySet())
         {
@@ -172,6 +176,21 @@ public final class AssetPack
             }
         }
         return this;
+    }
+
+    private void replaceDefaultFont(String path)
+    {
+        // A second "$default" is rejected as a duplicate and would never load, so the old one goes first.
+        if (assetManager.containsKey(Font.TYPE, "$default"))
+        {
+            assetManager.remove(Font.TYPE, "$default");
+        }
+        Font.initializeDefaultFont(path);
+        // A new font registers itself with the global manager only, which may not be this one.
+        if (!assetManager.containsKey(Font.TYPE, "$default"))
+        {
+            assetManager.register(Font.defaultFont);
+        }
     }
 
     public AssetManager getAssetManager()

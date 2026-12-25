@@ -82,7 +82,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             printStartScreen();
         }
         
-        ctx = new Context(config.getWidth() / config.getScale(), config.getHeight() / config.getScale());
+        // Width and height are game pixels; scale only enlarges the window around them.
+        ctx = new Context(config.getWidth(), config.getHeight());
         
         // Only create window and input if not in headless mode
         if (!config.isHeadless()) {

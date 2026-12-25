@@ -2,12 +2,7 @@ package TransmuteCore.graphics;
 
 import TransmuteCore.assets.types.Image;
 
-import java.awt.AlphaComposite;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
-import java.awt.image.VolatileImage;
 
 /**
  * Bitmap is a representation of a region of pixel data as derived from a BufferedImage.
@@ -152,18 +147,7 @@ public class Bitmap
                 String.format("Scaled dimensions must be positive. Got width: %d, height: %d", width, height)
             );
         }
-        VolatileImage img = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getDefaultScreenDevice().getDefaultConfiguration()
-                .createCompatibleVolatileImage(width, height, VolatileImage.TRANSLUCENT);
-        Graphics2D _g = img.createGraphics();
-        _g.setComposite(AlphaComposite.DstOut);
-        _g.setColor(new Color(0f, 0f, 0f, 0f));
-        _g.fillRect(0, 0, width, height);
-        _g.setComposite(AlphaComposite.Src);
-        _g.drawImage(image, 0, 0, width, height, null);
-        _g.dispose();
-        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(0, 0, width, height, img.getSnapshot().getRGB(0, 0, width, height, null, 0, width), 0, width);
+        BufferedImage result = Image.getScaledImage(image, width, height);
         return new Bitmap(result);
     }
 

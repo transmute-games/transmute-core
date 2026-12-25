@@ -5,7 +5,6 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
-import java.awt.image.VolatileImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -273,18 +272,22 @@ public class Image extends Asset
      */
     public static BufferedImage getScaledImage(BufferedImage image, int width, int height)
     {
-        VolatileImage img = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getDefaultScreenDevice().getDefaultConfiguration()
-                .createCompatibleVolatileImage(width, height, VolatileImage.TRANSLUCENT);
-        Graphics2D _g = img.createGraphics();
-        _g.setComposite(AlphaComposite.DstOut);
-        _g.setColor(new Color(0f, 0f, 0f, 0f));
-        _g.fillRect(0, 0, width, height);
-        _g.setComposite(AlphaComposite.Src);
-        _g.drawImage(image, 0, 0, width, height, null);
-        _g.dispose();
+        // Copies pixels itself: any Graphics2D starts the window toolkit, which needs a display
+        // and on macOS keeps a finished headless program running.
+        int sourceWidth = image.getWidth();
+        int sourceHeight = image.getHeight();
+        int[] source = image.getRGB(0, 0, sourceWidth, sourceHeight, null, 0, sourceWidth);
+        int[] scaled = new int[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            int row = (int) ((2L * y + 1) * sourceHeight / (2L * height)) * sourceWidth;
+            for (int x = 0; x < width; x++)
+            {
+                scaled[y * width + x] = source[row + (int) ((2L * x + 1) * sourceWidth / (2L * width))];
+            }
+        }
         BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(0, 0, width, height, img.getSnapshot().getRGB(0, 0, width, height, null, 0, width), 0, width);
+        result.setRGB(0, 0, width, height, scaled, 0, width);
         return result;
     }
 

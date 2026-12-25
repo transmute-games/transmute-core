@@ -244,7 +244,7 @@ The `Context` is the rendering canvas. Always render through it:
 
 - `ctx.renderBitmap(bitmap, x, y)` - Draw images
 - `ctx.renderFilledRectangle(x, y, w, h, color)` - Draw filled shapes
-- `ctx.renderText(text, x, y, color)` - Draw text (requires font set with `ctx.setFont()`)
+- `ctx.renderText(text, x, y, color)` - Draw text (a default font loaded through `AssetPack` is enough; `ctx.setFont()` chooses another)
 - Colors use `Color.toPixelInt(r, g, b, a)` format
 
 ### Aspect Ratios

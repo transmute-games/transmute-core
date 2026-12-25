@@ -106,3 +106,8 @@ task devBuild {
         println "TransmuteCore ${version} built and published to Maven Local"
     }
 }
+
+test {
+    // The engine promises that its checks need no display, so its own tests run without one.
+    systemProperty 'java.awt.headless', 'true'
+}

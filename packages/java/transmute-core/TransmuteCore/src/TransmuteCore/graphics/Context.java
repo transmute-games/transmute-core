@@ -199,7 +199,8 @@ public class Context implements IRenderer
                 int index = yPos * width + xPos;
                 if (index < 0 || index > data.length - 1) continue;
 
-                int bmpIndex = (yPos - yStart) * scaled.getWidth() + (xPos - xStart);
+                // Index from the unclipped origin, so a partly off-screen bitmap keeps its own columns.
+                int bmpIndex = (yPos - y) * scaled.getWidth() + (xPos - x);
                 int pixel = scaled.getData()[bmpIndex];
                 int pixelAlpha = ((pixel >> 24) & 0xFF);
                 if (pixelAlpha <= 0) continue;
@@ -432,9 +433,18 @@ public class Context implements IRenderer
      */
     public void renderText(String text, int x, int y, int color, float scale, float alpha)
     {
-        if (font == null) return;
+        Font active = activeFont();
+        if (active == null) return;
 
-        font.render(this, text, x, y, color, scale, alpha);
+        active.render(this, text, x, y, color, scale, alpha);
+    }
+
+    private Font activeFont()
+    {
+        if (font != null) return font;
+        // A default font that was created but never loaded has no glyphs to draw.
+        Font fallback = Font.defaultFont;
+        return fallback != null && fallback.isLoaded() ? fallback : null;
     }
 
     /**
@@ -471,11 +481,11 @@ public class Context implements IRenderer
     }
 
     /**
-     * @return The current font in use for drawing text.
+     * @return The font text draws with, or null when none is set and no default font is loaded.
      */
     public Font getFont()
     {
-        return font;
+        return activeFont();
     }
 
     /**
@@ -667,10 +677,11 @@ public class Context implements IRenderer
      */
     public void renderTextCentered(String text, int centerX, int centerY, int color)
     {
-        if (font == null || text == null || text.isEmpty()) return;
+        Font active = activeFont();
+        if (active == null || text == null || text.isEmpty()) return;
         
-        int textWidth = font.getTextWidth(text);
-        int textHeight = font.getTextHeight(text);
+        int textWidth = active.getTextWidth(text);
+        int textHeight = active.getTextHeight(text);
         int x = centerX - textWidth / 2;
         int y = centerY - textHeight / 2;
         
