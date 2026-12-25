@@ -22,9 +22,9 @@ on-activate = '''
   export JAVA_HOME
   JAVA_HOME="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.home = //p')"
   # The Linux container sets CI, and Bellows' disposable checkout is on a
-  # detached HEAD; neither skips the write for a clone that commits, which is
-  # the only one that needs the hooks path.
-  if [ -z "${CI:-}" ] && git -C "$FLOX_ENV_PROJECT" symbolic-ref -q HEAD; then
+  # detached HEAD. Both skip the write; only a clone on a branch, which commits,
+  # needs the hooks path.
+  if [ -z "${CI:-}" ] && git -C "$FLOX_ENV_PROJECT" symbolic-ref -q HEAD >/dev/null; then
     git -C "$FLOX_ENV_PROJECT" config core.hooksPath .githooks
   fi
 '''

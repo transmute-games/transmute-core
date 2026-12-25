@@ -4,7 +4,7 @@ The engine and project generator have separate release histories. Engine tags us
 
 ## Current CLI releases
 
-Nothing publishes the CLI automatically. The hosted release workflows were removed with the move to the local Bellows merge check. Until the local release command lands, CLI installs stay at `cli-v1.0.5`, and no new `cli-v` tag is created.
+Nothing publishes the CLI automatically. The hosted release workflows were removed with the move to the local Bellows merge check. Until the local release command lands, CLI installs stay at the newest CLI release on the GitHub releases page, and no new `cli-v` tag is created.
 
 Released CLI artifacts are on [GitHub releases](https://github.com/transmute-games/transmute-core/releases):
 
@@ -13,7 +13,7 @@ Released CLI artifacts are on [GitHub releases](https://github.com/transmute-gam
 - `LICENSE`
 - `SHA256SUMS`
 
-The JAR carries this repository's Gradle wrapper and the engine built from the same commit, and copies both into every new game. It requires Java 17. Keep the `transmute` wrapper beside the JAR in a directory on PATH. Download artifacts from [GitHub releases](https://github.com/transmute-games/transmute-core/releases).
+The JAR carries this repository's Gradle wrapper and the engine built from the same commit, and copies both into every new game. It requires Java 17. Keep the `transmute` wrapper beside the JAR in a directory on PATH.
 
 ## Engine releases
 

@@ -39,7 +39,7 @@ New website source files have a 300-line limit, with 2,750 total lines for the a
 
 ## Releases
 
-Nothing publishes the CLI automatically. Until the local release command lands, CLI installs stay at `cli-v1.0.5`. See [CLI distribution](CLI_DISTRIBUTION.md).
+Nothing publishes the CLI automatically. Until the local release command lands, CLI installs stay at the newest CLI release on the GitHub releases page. See [CLI distribution](CLI_DISTRIBUTION.md).
 
 Engine releases remain deliberate. Update the root `build.gradle` version, test it, and tag the tested commit with `vX.Y.Z`. Engine Maven versions remain separate from CLI releases; do not silently bump them with CLI releases.
 
