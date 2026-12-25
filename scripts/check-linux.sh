@@ -11,7 +11,7 @@ image="ghcr.io/catthehacker/ubuntu@sha256:7154a5197902e106c298da92907693aa61ca21
 # CI=1 skips the Flox hook's git config line, which needs a git repository the
 # container lacks.
 git -C "$root" ls-files -z -co --exclude-standard \
-  | tar -C "$root" --null -T - -cf - \
+  | COPYFILE_DISABLE=1 tar -C "$root" --null --no-xattrs -T - -cf - \
   | docker run --rm -i -e CI=1 "$image" bash -c '
   set -euo pipefail
   mkdir -p /work && tar -C /work -xf - && cd /work
