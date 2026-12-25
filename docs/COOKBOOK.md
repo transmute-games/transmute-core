@@ -25,6 +25,7 @@ width=320
 height=180
 font=fonts/font.png
 image.player=sprites/player.png
+spritesheet.player=sprites/player.png
 ```
 
 ```java
@@ -103,9 +104,12 @@ rec.write(Path.of("playtests/walk.script"));
 
 ## Sprite atlas
 
+The manifest's `spritesheet.player` key registers the image as `sheet-player`.
+
 ```java
 SpriteAtlas atlas = SpriteAtlas.fromAsset(assets, "sheet-player", 16);
-Animation walk = atlas.animation("walk", 150, 0,0, 1,0, 2,0);
+Animation walk = atlas.animation("walk", 150, 0,0, 1,0, 2,0); // 150 ms per frame
+walk.setLooping(true); // without this it stops on the last frame
 ```
 
 ## Tile world (top-down)

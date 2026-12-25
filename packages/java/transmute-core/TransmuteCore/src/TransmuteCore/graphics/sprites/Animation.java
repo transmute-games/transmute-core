@@ -74,7 +74,7 @@ public class Animation
      * The delay times must be the same size as the number of frames.
      *
      * @param animation Series of frames to be played in order.
-     * @param duration  Duration in seconds for each frame.
+     * @param duration  Duration in milliseconds for each frame.
      */
     public Animation(String name, Sprite[] animation, int[] duration)
     {
@@ -107,7 +107,7 @@ public class Animation
                     String.format("Frame duration at index %d must be positive. Got: %d", i, duration[i])
                 );
             }
-            frames.add(new Frame(animation[i], duration[i] * 1000));
+            frames.add(new Frame(animation[i], duration[i]));
         }
     }
 
@@ -115,7 +115,7 @@ public class Animation
      * Creates an animation, assigning all frames with a single delay time.
      *
      * @param animation Series of frames to be played in order.
-     * @param duration  Duration in seconds for each frame.
+     * @param duration  Duration in milliseconds for each frame.
      */
     public Animation(String name, Sprite[] animation, int duration)
     {
@@ -140,7 +140,7 @@ public class Animation
                     String.format("Animation frame at index %d cannot be null", i)
                 );
             }
-            frames.add(new Frame(animation[i], duration * 1000));
+            frames.add(new Frame(animation[i], duration));
         }
     }
 
@@ -148,12 +148,12 @@ public class Animation
      * Adds a new frame to the end of the action list
      *
      * @param sprite   Sprite to be drawn.
-     * @param duration Duration in seconds of the frame.
+     * @param duration Duration in milliseconds of the frame.
      * @return A new frame to the end of the action list.
      */
     public Animation addFrame(Sprite sprite, int duration)
     {
-        frames.add(new Frame(sprite, duration * 1000));
+        frames.add(new Frame(sprite, duration));
         return this;
     }
 

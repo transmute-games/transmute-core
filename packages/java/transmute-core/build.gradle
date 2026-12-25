@@ -112,7 +112,7 @@ test {
     systemProperty 'java.awt.headless', 'true'
 
     // DocumentedExamplesTest compiles code out of these; undeclared, an edit to them would leave the tests up to date.
-    inputs.files('README.md', rootProject.file('docs/tutorials/02-sprites-and-animation.md'))
+    inputs.files('README.md', rootProject.file('docs/COOKBOOK.md'), rootProject.file('docs/tutorials/02-sprites-and-animation.md'))
         .withPropertyName('documentedExamples')
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
