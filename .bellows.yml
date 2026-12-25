@@ -24,5 +24,8 @@ profiles:
         needs: [browser]
       engine:
         argv: [bash, scripts/check.sh, engine]
+      release:
+        argv: [bash, scripts/check.sh, release]
+        needs: [install]
       linux:
         argv: [bash, scripts/check-linux.sh]

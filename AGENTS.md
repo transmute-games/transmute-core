@@ -84,7 +84,9 @@ The merge check is Bellows profile `local` in `.bellows.yml`. The repository has
 bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
 ```
 
-`bash scripts/check.sh docs|engine|web` runs each group locally. The engine group publishes `transmute-core` into `build/maven-local` in the checkout, not the shared `~/.m2`.
+`bash scripts/check.sh docs|engine|web|release` runs each group locally. The engine group publishes `transmute-core` into `build/maven-local` in the checkout, not the shared `~/.m2`.
+
+`bash scripts/release.sh` publishes the CLI. Run it only when the maintainer asks for a release ([docs/CLI_DISTRIBUTION.md](docs/CLI_DISTRIBUTION.md)).
 
 ## Do / don't
 

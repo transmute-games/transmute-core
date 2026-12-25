@@ -22,12 +22,13 @@ Flox provides JDK 17, Bun, Node.js, Python 3.12, Clang, CMake, ShellCheck, and G
 | `bash scripts/check.sh docs` | Markdown, local links, real Mermaid rendering, LOC budgets, shell scripts |
 | `bash scripts/check.sh engine` | Java engine/CLI, Python tests, JavaScript/TypeScript tests, C tests, and all language examples |
 | `bash scripts/check.sh web` | Lint, TypeScript, static build, browser journeys and accessibility |
+| `bash scripts/check.sh release` | The CLI release command, against local repositories; publishes nothing |
 
 The engine group publishes `transmute-core` into `build/maven-local` inside the checkout, not the shared `~/.m2`, so other projects on this computer keep the engine they were built against. External links are not fetched by local link validation; network availability is not a documentation correctness test.
 
 ## Merge check
 
-Bellows profile `local` in `.bellows.yml` is the only merge check. The repository runs no hosted workflows. It runs the install, browser, docs, web, engine and linux checks. The linux check runs `scripts/check-linux.sh`, which runs the engine group in an Ubuntu container with Flox; it needs Docker running and adds about three minutes and up to 8 GB. When it ends, it prints the image's size and the command that removes it, `docker image rm ghcr.io/catthehacker/ubuntu@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741`. Before merging, after committing:
+Bellows profile `local` in `.bellows.yml` is the only merge check. The repository runs no hosted workflows. It runs the install, browser, docs, web, engine, release and linux checks. The linux check runs `scripts/check-linux.sh`, which runs the engine group in an Ubuntu container with Flox; it needs Docker running and adds about three minutes and up to 8 GB. When it ends, it prints the image's size and the command that removes it, `docker image rm ghcr.io/catthehacker/ubuntu@sha256:7154a5197902e106c298da92907693aa61ca21b632dc4f824098782a64df0741`. Before merging, after committing:
 
 ```bash
 bellows verify --repository transmute-games/transmute-core --base origin/master --profile local
@@ -39,7 +40,7 @@ New website source files have a 300-line limit, with 2,750 total lines for the a
 
 ## Releases
 
-Nothing publishes the CLI automatically. Until the local release command lands, CLI installs stay at the newest CLI release on the GitHub releases page. See [CLI distribution](CLI_DISTRIBUTION.md).
+Nothing publishes the CLI automatically. `bash scripts/release.sh` publishes it from `master`; see [CLI distribution](CLI_DISTRIBUTION.md#releasing-the-cli).
 
 Engine releases remain deliberate. Update the root `build.gradle` version, test it, and tag the tested commit with `vX.Y.Z`. Engine Maven versions remain separate from CLI releases; do not silently bump them with CLI releases.
 
