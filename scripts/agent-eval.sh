@@ -28,13 +28,15 @@ for fixture in "${FIXTURES[@]}"; do
   fi
 done
 
+# Every step below is chained with && because errexit does not apply inside an
+# if condition: an unchained step can fail and its block still pass.
 echo "==> python hello"
 if ! (
-  python3 -m venv "$ROOT/.venv-eval"
   # shellcheck disable=SC1091
-  . "$ROOT/.venv-eval/bin/activate"
-  pip install -q -e "$ROOT/packages/python"
-  cd "$ROOT/examples/python/hello" && python -m hello --headless
+  python3 -m venv "$ROOT/.venv-eval" &&
+    . "$ROOT/.venv-eval/bin/activate" &&
+    pip install -q -e "$ROOT/packages/python" &&
+    cd "$ROOT/examples/python/hello" && python -m hello --headless
 ); then
   echo "FAIL python hello"
   failed=1
@@ -44,8 +46,8 @@ fi
 
 echo "==> javascript hello"
 if ! (
-  cd "$ROOT/packages/javascript" && npm test --silent
-  cd "$ROOT/examples/javascript/hello" && npm install --silent && npm run verify
+  cd "$ROOT/packages/javascript" && npm test --silent &&
+    cd "$ROOT/examples/javascript/hello" && npm install --silent && npm run verify
 ); then
   echo "FAIL javascript hello"
   failed=1
@@ -55,8 +57,8 @@ fi
 
 echo "==> typescript hello"
 if ! (
-  cd "$ROOT/packages/typescript" && npm install --silent && npm test --silent
-  cd "$ROOT/examples/typescript/hello" && npm install --silent && npm run verify
+  cd "$ROOT/packages/typescript" && npm install --silent && npm test --silent &&
+    cd "$ROOT/examples/typescript/hello" && npm install --silent && npm run verify
 ); then
   echo "FAIL typescript hello"
   failed=1
@@ -69,14 +71,14 @@ if ! (
   # CMake's Makefile generator writes tool paths into recipes unquoted. Flox's
   # tools sit under this checkout's .flox/run, which can contain spaces, so pass
   # the make and compiler store paths they resolve to.
-  c_make="$(realpath "$(command -v make)")"
-  c_cc="$(realpath "$(command -v cc)")"
-  rm -rf "$ROOT/packages/c/build"
-  cmake -S "$ROOT/packages/c" -B "$ROOT/packages/c/build" \
-    -DCMAKE_MAKE_PROGRAM="$c_make" -DCMAKE_C_COMPILER="$c_cc" >/dev/null
-  cmake --build "$ROOT/packages/c/build" >/dev/null
-  ctest --test-dir "$ROOT/packages/c/build" --output-on-failure
-  "$ROOT/packages/c/build/examples/hello_headless"
+  c_make="$(realpath "$(command -v make)")" &&
+    c_cc="$(realpath "$(command -v cc)")" &&
+    rm -rf "$ROOT/packages/c/build" &&
+    cmake -S "$ROOT/packages/c" -B "$ROOT/packages/c/build" \
+      -DCMAKE_MAKE_PROGRAM="$c_make" -DCMAKE_C_COMPILER="$c_cc" >/dev/null &&
+    cmake --build "$ROOT/packages/c/build" >/dev/null &&
+    ctest --test-dir "$ROOT/packages/c/build" --output-on-failure &&
+    "$ROOT/packages/c/build/examples/hello_headless"
 ); then
   echo "FAIL c hello"
   failed=1
