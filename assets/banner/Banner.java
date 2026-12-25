@@ -42,7 +42,7 @@ class Banner extends TransmuteCore {
                         "Three templates to start from",
                         "One game file, five languages"
                     };
-    static final int[] LEN = {110, 170, 232, 150, 150, 150, 180, 144};
+    static final int[] LEN = {110, 170, 232, 150, 150, 150, 330, 144};
     static final int W = 400, H = 222, SCALE = 4, EVERY = 5;
     int t;
 

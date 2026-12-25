@@ -9,10 +9,11 @@ src="$root/assets/banner"
 rm -rf "$work"
 mkdir -p "$work"/{classes,res,lang,starters,projects}
 
-./gradlew -q "-Dmaven.repo.local=$root/build/maven-local" \
-  :transmute-core:publishToMavenLocal :transmute-cli:jar
-engine="$root/packages/java/transmute-core/build/libs/transmute-core-1.0.0.jar"
-cli="$root/packages/java/transmute-cli/build/libs/transmute-cli-1.0.0.jar"
+# Old jars go first, so the two found below are this checkout's whatever its version is.
+rm -rf packages/java/transmute-{core,cli}/build/libs
+./gradlew -q :transmute-cli:jar
+engine="$(echo "$root"/packages/java/transmute-core/build/libs/*.jar)"
+cli="$(echo "$root"/packages/java/transmute-cli/build/libs/*.jar)"
 
 javac -nowarn -d "$work/classes" -cp "$engine" \
   "$src"/{Art,Banner,Kit,Make,Scenes,SheetArt}.java "$src/ports/Five.java"
@@ -36,8 +37,8 @@ done
 cp "$src/ports/gamespec.properties" "$work/lang/"
 java -Djava.awt.headless=true -cp "$work/classes:$engine" Five "$work/lang" >"$work/five-java.log"
 python3 "$src/ports/five.py" "$root" "$work/lang"
-bun "$src/ports/five.mjs" "$work/lang"
-bun "$src/ports/five.mts" "$work/lang"
+bun "$src/ports/five.mts" "$work/lang" javascript
+bun "$src/ports/five.mts" "$work/lang" typescript
 # Compiled directly: CMake's generated makefiles fail in a folder whose path has a space.
 cc -std=c11 -Ipackages/c/include packages/c/src/*.c "$src/ports/five.c" -o "$work/five-c" -lm
 "$work/five-c" "$work/lang/gamespec.properties" "$work/lang/c.bin"

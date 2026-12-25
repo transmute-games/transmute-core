@@ -563,13 +563,13 @@ class Playtest implements Scene {
 class Starters implements Scene {
     static final String[] N = {"basic", "platformer", "rpg"};
     static final Bitmap[][] F = new Bitmap[N.length][];
-    static final int X = 24, Y = 12, EACH = 60, TYPING = 20;
+    static final int X = 24, Y = 12, EACH = 110, TYPING = 20;
     Bitmap showing;
 
     static void load(Path dir) throws IOException {
         for (int k = 0; k < N.length; k++) {
             File[] files = dir.resolve(N[k]).toFile().listFiles();
-            if (files == null || files.length < EACH - TYPING)
+            if (files == null || files.length == 0)
                 throw new IOException("no recorded frames for " + N[k]);
             Arrays.sort(files);
             F[k] = new Bitmap[files.length];
@@ -592,7 +592,8 @@ class Starters implements Scene {
         c.renderFilledRectangle(0, 0, 288, 192, 0xFF0B100C);
         Kit.text(c, "$", X, 2, Kit.LEAF);
         Kit.text(c, s, X + 10, 2, Kit.PAPER);
-        showing = u < TYPING ? null : F[k][u - TYPING];
+        // The whole recording plays across the time each starter is up, 1.5 seconds after typing.
+        showing = u < TYPING ? null : F[k][(u - TYPING) * F[k].length / (EACH - TYPING)];
         if (showing == null) c.renderFilledRectangle(X + 12 + Kit.tw(s, 1), 2, 5, 8, Kit.LEAF);
     }
 }

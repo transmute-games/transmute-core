@@ -1,11 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import {
-	Game,
-	GameHarness,
-	GameSpec,
-	toPixelInt,
-} from "../../../packages/typescript/src/index.ts";
-const dir = process.argv[2];
+// Arguments: the folder for the frames, then javascript or typescript.
+const [dir, language] = process.argv.slice(2);
+const entry = language === "javascript" ? "index.js" : "index.ts";
+const { Game, GameHarness, GameSpec, toPixelInt } = await import(
+	`../../../packages/${language}/src/${entry}`
+);
 const spec = GameSpec.parse(readFileSync(dir + "/gamespec.properties", "utf8"));
 class G extends Game {
 	init() {
@@ -28,4 +27,4 @@ for (let i = 0; i < 96; i++) {
 	h.step(1);
 	out.push(Buffer.from(Uint32Array.from(h.renderer().pixels).buffer));
 }
-writeFileSync(dir + "/typescript.bin", Buffer.concat(out));
+writeFileSync(`${dir}/${language}.bin`, Buffer.concat(out));
