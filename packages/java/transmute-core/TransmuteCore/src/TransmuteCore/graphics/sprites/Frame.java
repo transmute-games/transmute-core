@@ -1,7 +1,7 @@
 package TransmuteCore.graphics.sprites;
 
 /**
- * A frame class that represents a Sprite with a given duration time (in seconds).
+ * A frame class that represents a Sprite with a given duration time (in milliseconds).
  */
 public class Frame
 {

@@ -105,7 +105,8 @@ rec.write(Path.of("playtests/walk.script"));
 
 ```java
 SpriteAtlas atlas = SpriteAtlas.fromAsset(assets, "sheet-player", 16);
-Animation walk = atlas.animation("walk", 150, 0,0, 1,0, 2,0);
+Animation walk = atlas.animation("walk", 150, 0,0, 1,0, 2,0); // 150 ms per frame
+walk.setLooping(true); // without this it stops on the last frame
 ```
 
 ## Tile world (top-down)

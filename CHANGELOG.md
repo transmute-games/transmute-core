@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loading a manifest after the default font no longer makes text disappear
 - The engine README's quick start names the published version and shows its text, and tutorial 2's sprite sheet example compiles
 - Games made with the CLI start with `./gradlew run` in any folder, without Gradle installed: the CLI carries the Gradle wrapper, with its Windows script, and the engine it was built with
+- Tutorial 2's walk and the cookbook's sprite atlas example animate at the speed they state and keep looping, instead of standing still
 
 ### Changed
 
@@ -58,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI default dependency coord: `games.transmute:transmute-core` (mavenLocal-friendly)
 - New games take the engine from Maven Local or their own `libs/` folder, and no longer list JitPack, which has no engine build
 - **Behavior change:** `scale` only enlarges the window. A game with `scale` above 1 now draws on its full configured width and height, not that size divided by `scale`
+- **Behavior change:** `Animation` frame times are milliseconds everywhere, as `SpriteAtlas` and `SpriteManager` already said. Multiply by 1000 any frame time you passed in seconds to `Animation`, `addFrame` or `Spritesheet.generateAnimation`
 
 ## [1.0.1] - 2026-01-13
 

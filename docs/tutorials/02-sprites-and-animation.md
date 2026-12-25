@@ -36,7 +36,8 @@ public void init() {
     Sprite[] walk = {
         sheet.crop(0, 0), sheet.crop(1, 0), sheet.crop(2, 0), sheet.crop(3, 0)
     };
-    walkAnimation = new Animation("walk", walk, 200);
+    walkAnimation = new Animation("walk", walk, 200); // milliseconds per frame
+    walkAnimation.setLooping(true); // without this it stops on the last frame
 }
 ```
 
