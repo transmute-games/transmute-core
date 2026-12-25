@@ -1,7 +1,8 @@
 // Intent: one local command publishes the CLI in place of the hosted release
-// workflows. It refuses a changed or outdated master, releases only for engine, CLI,
-// contract, Gradle wrapper or LICENSE changes (the maintainer chose to count the last two), keeps the five files the installers download, and a stopped run leaves
-// no tag behind and can be run again.
+// workflows. It refuses a changed or outdated master, releases only for engine,
+// CLI, contract, Gradle wrapper or LICENSE changes (the maintainer chose to count
+// the last two), keeps the five files the installers download, and a stopped run
+// leaves no tag behind and can be run again.
 //
 // The real script runs against real git repositories. Only the tools that reach
 // GitHub, run the merge check or compile are stand-ins, so nothing is published.
