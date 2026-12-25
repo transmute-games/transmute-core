@@ -44,11 +44,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Mob` tile collision sampled tiles incorrectly
 - Asset paths no longer force-lowercased (case-sensitive filesystems)
 - `ObjectManager` encapsulates its list; implements `IObjectManager`
+- New projects from the CLI templates and the Java examples fill the window and show their text, drawn with a font sheet that holds real letters and punctuation
+- A missing sound logs a warning instead of stopping the game
+- `AssetManager` returns loaded pictures, sprite sheets and the default font by name, and `null` for unknown names
+- Sprites draw without a display, and keep the right part when leaving the left or top edge
+- Loading a manifest after the default font no longer makes text disappear
 
 ### Changed
 
 - Manager is the documented authoring seam; GameContext is internal DI
 - CLI default dependency coord: `games.transmute:transmute-core` (mavenLocal-friendly)
+- **Behavior change:** `scale` only enlarges the window. A game with `scale` above 1 now draws on its full configured width and height, not that size divided by `scale`
 
 ## [1.0.1] - 2026-01-13
 

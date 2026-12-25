@@ -276,7 +276,7 @@ public class AssetManager implements IAssetManager
     @Override
     public synchronized Font getDefaultFont()
     {
-        return (Font) registrar.get("$default");
+        return (Font) registrar.get(createKey(Font.TYPE, "$default"));
     }
 
     /**

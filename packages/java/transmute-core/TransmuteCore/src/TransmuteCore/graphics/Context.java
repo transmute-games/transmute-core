@@ -481,11 +481,11 @@ public class Context implements IRenderer
     }
 
     /**
-     * @return The current font in use for drawing text.
+     * @return The font text draws with, or null when none is set and no default font is loaded.
      */
     public Font getFont()
     {
-        return font;
+        return activeFont();
     }
 
     /**

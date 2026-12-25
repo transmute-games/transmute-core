@@ -26,7 +26,7 @@ public class Font extends Asset
         defaultFont = new Font("$default", filePath,
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                         + "abcdefghijklmnopqrstuvwxyz"
-                        + "0123456789;'\"           \n"
+                        + "0123456789;'\"            \n"
                         + "!@#$%^&*()-+_=~.,<>?/\\[]|:", 4, 26, new Tuple2i(8, 10));
 
         defaultFont.addKerningRule("sxItrf<>?", 5, 0);
