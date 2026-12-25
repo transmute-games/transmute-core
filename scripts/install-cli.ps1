@@ -42,14 +42,18 @@ function Test-JavaInstallation {
     }
 }
 
+# GitHub's list is not in version order (cli-v1.0.10 has been listed below cli-v1.0.6)
+# and comes in pages, so the highest version is known only after the last page.
 function Get-LatestRelease {
     try {
-        $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases"
-        $cliRelease = $releases | Where-Object { $_.tag_name -like "cli-v*" } | Select-Object -First 1
-        if ($cliRelease) {
-            return $cliRelease.tag_name -replace "cli-v", ""
+        $versions = @()
+        for ($page = 1; ; $page++) {
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100&page=$page"
+            $tags = @($releases | ForEach-Object { $_.tag_name } | Where-Object { $_ })
+            if ($tags.Count -eq 0) { break }
+            $versions += $tags -match '^cli-v[0-9]+\.[0-9]+\.[0-9]+$' -replace '^cli-v', ''
         }
-        return $null
+        return $versions | Sort-Object { [version]$_ } | Select-Object -Last 1
     }
     catch {
         Write-ColorOutput "✗ Failed to fetch releases from GitHub" -Color Red

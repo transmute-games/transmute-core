@@ -47,12 +47,22 @@ check_dependencies() {
     fi
 }
 
+# GitHub's list is not in version order (cli-v1.0.10 has been listed below cli-v1.0.6)
+# and comes in pages, so the highest version is known only after the last page. A page
+# that fails to load stops the install, which would otherwise pick an older version.
 get_latest_release() {
-    curl -s "https://api.github.com/repos/$REPO/releases" | \
-        grep '"tag_name":' | \
-        grep 'cli-v' | \
-        head -n 1 | \
-        sed -E 's/.*"cli-v([^"]+)".*/\1/'
+    page=1
+    tags=""
+    while :; do
+        releases=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page") || return 1
+        found=$(printf '%s\n' "$releases" | grep -oE '"tag_name": *"[^"]+"') || break
+        tags=$(printf '%s\n%s' "$tags" "$found")
+        page=$((page + 1))
+    done
+    printf '%s\n' "$tags" | \
+        sed -nE 's/.*"cli-v([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' | \
+        sort -t . -k 1,1n -k 2,2n -k 3,3n | \
+        tail -n 1
 }
 
 download_file() {
@@ -79,7 +89,7 @@ main() {
     # Determine version to install
     if [ "$VERSION" = "latest" ]; then
         print_info "Fetching latest CLI release..."
-        VERSION=$(get_latest_release)
+        VERSION=$(get_latest_release) || VERSION=""
         if [ -z "$VERSION" ]; then
             print_error "Could not determine latest version"
             exit 1

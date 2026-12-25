@@ -22,7 +22,7 @@ case "${1:-all}" in
     ./scripts/agent-eval.sh
     ;;
   release)
-    bun test tests/release.test.ts
+    bun test tests/release.test.ts tests/install-cli.test.ts
     ;;
   web)
     bun run check:web
