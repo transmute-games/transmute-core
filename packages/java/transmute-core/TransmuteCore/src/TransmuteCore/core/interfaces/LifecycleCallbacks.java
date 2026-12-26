@@ -88,6 +88,11 @@ public interface LifecycleCallbacks
      * This runs on the thread that calls {@code shutdown()}. It also runs, on the game thread, when an
      * exception in {@code update()} or {@code render()} ends the game, so the game's state may be only partly
      * updated. It does not run when the game fails to start.
+     * <p>
+     * If this throws, the engine logs why and ends the program with exit code 1, which closes the window, also
+     * with {@code stopOnException(false)}. A program that is already ending, or that the game's uncaught exception
+     * handler ends, keeps its own exit code. {@code shutdown()} does not pass the exception on, so a game that
+     * handles a failed save itself catches it here.
      */
     default void onShutdown()
     {

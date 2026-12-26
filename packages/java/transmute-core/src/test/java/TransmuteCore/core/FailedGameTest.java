@@ -21,10 +21,10 @@ import static org.junit.Assert.assertTrue;
 /**
  * Stated intent: a game whose onEngineStart(), init(), update() or render() throws logs why and ends with a
  * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
- * player closes the window does so in any case. A game that quits with shutdown() ends without an exception from an
- * update() or render() that was still running, and saves first. Each game is its own program, started the way a
- * player starts it. They have no window, because the engine's tests run without a display, so a game here reports its
- * closing window to the engine itself.
+ * player closes the window, or whose onShutdown() throws while it quits with shutdown(), does so in any case. A game
+ * that quits with shutdown() ends without an exception from an update() or render() that was still running, and saves
+ * first. Each game is its own program, started the way a player starts it. They have no window, because the engine's
+ * tests run without a display, so a game here reports its closing window to the engine itself.
  */
 public class FailedGameTest
 {
@@ -101,6 +101,46 @@ public class FailedGameTest
     }
 
     @Test
+    public void aSaveThatFailsWhileTheGameQuitsEndsTheGame() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(1, "quit,onShutdown").contains("failed in onShutdown"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileTheGameQuitsEndsAGameThatGoesOnAfterExceptions() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(1, "go-on,quit,onShutdown").contains("failed in onShutdown"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileASynchronizedMethodQuitsEndsAGameWithAShutdownHook() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(1, "shutdown-hook,quit-locked,quit,onShutdown").contains("failed in onShutdown"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileTheGameQuitsEndsAGameWhoseCrashReportNeedsItsLock() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "quit,onShutdown,crash-report-needs-lock");
+        assertTrue(log, log.contains("failed in onShutdown"));
+        assertTrue(log, log.contains(REPORTED));
+    }
+
+    /** The closing window would end the program with exit code 0, as if the game had saved. */
+    @Test
+    public void aSaveThatFailsWhileTwoThreadsQuitEndsTheGame() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "quit-while-updating,window-closes-too,onShutdown");
+        assertTrue(log, log.contains("failed in onShutdown"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileTheProgramExitsLetsItEnd() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(0, "shutdown-hook,exit-in-update,onShutdown").contains("failed in onShutdown"));
+    }
+
+    @Test
     public void aGameThatQuitsInUpdateLogsNoException() throws Exception
     {
         assertQuitsWithoutException("quit");
@@ -140,7 +180,7 @@ public class FailedGameTest
     @Test
     public void aGameThatExitsInUpdateDoesNotWaitForThatUpdate() throws Exception
     {
-        String log = logOfGameEndingWith(0, "exit-in-update");
+        String log = logOfGameEndingWith(0, "shutdown-hook,exit-in-update");
         assertTrue(log, log.contains(SAVED));
         assertFalse(log, log.contains(LATE));
     }
@@ -172,6 +212,7 @@ public class FailedGameTest
 
     private static final int UPDATED = 42;
     private static final String SAVED = "progress saved";
+    private static final String REPORTED = "crash reported";
     private static final String LATE = "quit a second late";
 
     private void assertQuitsWithoutException(String failure) throws Exception
@@ -234,9 +275,19 @@ public class FailedGameTest
                 .stopOnException(!failures.contains("go-on"))
                 .build();
             FailingGame game = new FailingGame(config, GameSpec.loadFile(Path.of(args[1])));
-            if (failures.contains("exit-in-update"))
+            if (failures.contains("crash-report-needs-lock"))
             {
-                Runtime.getRuntime().addShutdownHook(new Thread(game::shutdown));
+                Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
+                {
+                    Thread report = new Thread(game::pause);
+                    report.start();
+                    waitFor(report);
+                    System.out.println(REPORTED);
+                });
+            }
+            if (failures.contains("shutdown-hook"))
+            {
+                Runtime.getRuntime().addShutdownHook(new Thread(game::quitLocked));
             }
             game.start();
             if (failures.contains("window-closes-too"))
@@ -301,6 +352,10 @@ public class FailedGameTest
                 {
                     // The loop makes up for a slow update with several in a row, so more are due when the game quits.
                     LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+                }
+                else if (failures.contains("quit-locked"))
+                {
+                    quitLocked();
                 }
                 else
                 {
@@ -386,6 +441,11 @@ public class FailedGameTest
             }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        private synchronized void quitLocked()
+        {
+            shutdown();
         }
 
         /** Long enough for a shutdown() that does not wait for this frame to let go of the scene it uses. */

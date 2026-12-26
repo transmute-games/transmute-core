@@ -42,6 +42,8 @@ If `init()`, `update` or `render` throws, the game logs why, closes its window a
 
 After a failed `update` or `render`, the engine calls `onShutdown()` before it ends the game, so a game that saves its progress there keeps it. The failed method may have stopped halfway through a change. `onShutdown()` is not called when `onEngineStart()` or `init()` fails, because the game may not have loaded any progress yet.
 
+A game quits by calling `shutdown()`, which also calls `onShutdown()`. If `onShutdown()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`. A program that is already ending, for example because it called `System.exit()`, keeps its own exit code. `shutdown()` does not pass the exception on, so to handle a failed save yourself, catch it in `onShutdown()`.
+
 A game that implements `onWindowClosing()` can also save its progress there when the player closes the window. If the player closes the window while the game is still loading, before `init()` and `onGameLoopStart()` are done, the game ends without that call, for the same reason. If `onWindowClosing()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`.
 
 ## Services

@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setting `clear.a` below 255 in the `gamespec.properties` of a Java game no longer fails its tests and `./gradlew verifyHeadless`. `GameSpec.getClearColor()` now returns the background as the game shows it, blended over black, instead of the color before blending
 - A Java game whose `onWindowClosing()` throws while the player closes its window, for example because it cannot save on a full disk, logs why, closes its window and ends with exit code 1, instead of staying open after every click on the close button. A game with `stopOnException(false)` ends then too
 - A Java game that clears its screen with a see-through color, through `Context.clear(color)` or `setClearColor(color)`, shows only the current frame in its window, so nothing that moves leaves a trail. The window shows that color blended over black, so a half see-through background is darker than before, when earlier frames built it up to the full color
+- A Java game that quits with `shutdown()` and whose `onShutdown()` throws, for example because it cannot save on a full disk, logs why, closes its window and ends with exit code 1, instead of leaving a frozen window open. A game with `stopOnException(false)` ends then too. `shutdown()` no longer passes that exception on: a game that handles a failed save itself catches it in `onShutdown()`
 
 ### Changed
 
