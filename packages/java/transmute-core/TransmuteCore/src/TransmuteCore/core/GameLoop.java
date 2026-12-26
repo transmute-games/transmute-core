@@ -43,6 +43,7 @@ public class GameLoop implements Runnable
     
     private Thread gameThread;
     private volatile Thread frameThread; //The thread inside an update or render, null between them
+    private Runnable afterFrame; //What the update or render under way leaves to do when it is over, null if nothing
     private final FrameMetrics frameMetrics = new FrameMetrics();
     
     /**
@@ -303,7 +304,20 @@ public class GameLoop implements Runnable
         finally
         {
             frameThread = null;
+            if (afterFrame != null)
+            {
+                afterFrame.run();
+                afterFrame = null;
+            }
         }
+    }
+    
+    /**
+     * Runs the task when the current update or render is over, also if that fails. Only for the thread inside it.
+     */
+    void runAfterFrame(Runnable task)
+    {
+        afterFrame = task;
     }
     
     /**

@@ -277,6 +277,9 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * another thread than the event dispatch thread, this may return just before the window is gone. If the player
      * closes the window meanwhile, the program ends as soon as {@link #onShutdown()} has returned.
      * <p>
+     * An {@link #update} or {@link #render} that calls this itself can still look up its loaded assets by name until
+     * it ends.
+     * <p>
      * If {@link #onShutdown()} throws, the engine logs why, passes the exception to the thread's uncaught exception
      * handler and ends the program with exit code 1, which closes the window. This does not return then, unless the
      * program is already ending.
@@ -548,7 +551,12 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         closeWindow();
         // Clean up via global instance if available
         AssetManager globalAssetManager = AssetManager.getGlobalInstance();
-        if (globalAssetManager != null)
+        if (globalAssetManager == null) return;
+        if (gameLoop.isInFrame())
+        {
+            gameLoop.runAfterFrame(globalAssetManager.cleanUpAfterFrame());
+        }
+        else
         {
             globalAssetManager.cleanUp();
         }

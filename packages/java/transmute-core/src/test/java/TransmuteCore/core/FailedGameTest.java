@@ -1,5 +1,6 @@
 package TransmuteCore.core;
 
+import TransmuteCore.assets.AssetPack;
 import TransmuteCore.core.interfaces.services.IRenderer;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,8 +26,9 @@ import static org.junit.Assert.assertTrue;
  * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
  * player closes the window, or whose onShutdown() throws while it quits with shutdown(), does so in any case. A game
  * that quits with shutdown() ends without an exception from an update() or render() that was still running, and saves
- * first. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits it,
- * but only after an onShutdown() that is still saving.
+ * first. It may also call shutdown() inside its own update() or render() and go on to look up a loaded picture by name
+ * there. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits
+ * it, but only after an onShutdown() that is still saving.
  * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
  * without a display, so a game here reports its closing window to the engine itself.
  */
@@ -148,6 +150,18 @@ public class FailedGameTest
     public void aGameThatQuitsInUpdateLogsNoException() throws Exception
     {
         assertQuitsWithoutException("quit");
+    }
+
+    @Test
+    public void aGameThatLooksUpAPictureAfterItQuitsInUpdateLogsNoException() throws Exception
+    {
+        assertQuitsWithoutException("quit,picture");
+    }
+
+    @Test
+    public void aGameThatLooksUpAPictureAfterItQuitsInRenderLogsNoException() throws Exception
+    {
+        assertQuitsWithoutException("quit-in-render,picture");
     }
 
     @Test
@@ -416,6 +430,12 @@ public class FailedGameTest
             {
                 spec.createWorld();
             }
+            if (failures.contains("picture"))
+            {
+                getManager().bootstrapDefaults();
+                AssetPack.create(getManager().getAssetManager())
+                    .image("letters", AssetPack.DEFAULT_FONT_RESOURCE).registerAndLoad();
+            }
         }
 
         @Override
@@ -440,6 +460,7 @@ public class FailedGameTest
                 else
                 {
                     shutdown();
+                    lookUpPicture(manager);
                 }
             }
             if (failures.contains("quit-while-updating"))
@@ -486,6 +507,12 @@ public class FailedGameTest
         public void render(Manager manager, IRenderer renderer)
         {
             renders++;
+            if (failures.contains("quit-in-render"))
+            {
+                shutdown();
+                lookUpPicture(manager);
+                return;
+            }
             if (failures.contains("quit-while-drawing"))
             {
                 inFrame.complete(Thread.currentThread());
@@ -543,6 +570,14 @@ public class FailedGameTest
             }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        private static void lookUpPicture(Manager manager)
+        {
+            if (failures.contains("picture"))
+            {
+                manager.getAssetManager().getImage("letters").getWidth();
+            }
         }
 
         /** As Java's window code does it: all on the event dispatch thread. */
