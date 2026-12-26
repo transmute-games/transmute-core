@@ -123,8 +123,12 @@ public class RpgGame extends TransmuteCore
             try (GameHarness harness = GameHarness.of(() -> new RpgGame(config, spec)))
             {
                 harness.step(1);
-                // Player near origin; camera clamped so screen coords ≈ world coords
-                FrameAssert.assertPixel(harness.renderer(), TILE * 2 + 8, TILE * 2 + 8, Player.COLOR);
+                Camera camera = ((RpgGame) harness.game()).getCamera();
+                FrameAssert.assertPixel(
+                    harness.renderer(),
+                    camera.worldToScreenX(TILE * 2 + 8),
+                    camera.worldToScreenY(TILE * 2 + 8),
+                    Player.COLOR);
                 System.out.println("rpg headless ok hash=0x"
                     + Integer.toHexString(FrameAssert.hash(harness.renderer())));
             }

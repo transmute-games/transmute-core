@@ -44,8 +44,8 @@ public class RpgPlaytest
             assertEquals(startY, game.getPlayer().getY());
             FrameAssert.assertPixel(
                 harness.renderer(),
-                game.getPlayer().getX() + Player.SIZE / 2,
-                game.getPlayer().getY() + Player.SIZE / 2,
+                game.getCamera().worldToScreenX(game.getPlayer().getX() + Player.SIZE / 2),
+                game.getCamera().worldToScreenY(game.getPlayer().getY() + Player.SIZE / 2),
                 Player.COLOR);
 
             // Drive into the right border wall and ensure we stop
