@@ -148,6 +148,14 @@ public class GameWindow implements IGameWindow
     }
 
     /**
+     * @return Whether Java ends the program when the player closes this window
+     */
+    boolean endsProgram()
+    {
+        return frame.getDefaultCloseOperation() == JFrame.EXIT_ON_CLOSE;
+    }
+
+    /**
      * @return The game title.
      */
     @Override

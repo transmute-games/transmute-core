@@ -5,6 +5,7 @@ import TransmuteCore.util.Logger;
 
 import java.awt.EventQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /**
  * Passes window events on to a game. Until the game is initialized, focus events wait and a closing window is not
@@ -13,18 +14,21 @@ import java.util.concurrent.CompletableFuture;
 final class WindowEventRelay implements WindowEventCallbacks
 {
     private final WindowEventCallbacks game;
-    private final Runnable failedClosing;
+    private final Consumer<Boolean> closing;
     private final CompletableFuture<Void> gameReady = new CompletableFuture<>();
     // Each focus event waits for the one before it. Events that all waited for gameReady would run newest first.
     private CompletableFuture<Void> lastFocusEvent = gameReady;
+    private boolean isClosing; //Whether a closing window is inside closing
+    private boolean closingFailed; //Whether the game's onWindowClosing() threw when it was last called
 
     /**
-     * @param failedClosing Runs after the reason is logged when the game's {@code onWindowClosing()} throws
+     * @param closing Runs each time the window closes, before Java ends the program for it. Takes whether the
+     *                game's {@code onWindowClosing()} threw, for which the reason is logged by then
      */
-    WindowEventRelay(WindowEventCallbacks game, Runnable failedClosing)
+    WindowEventRelay(WindowEventCallbacks game, Consumer<Boolean> closing)
     {
         this.game = game;
-        this.failedClosing = failedClosing;
+        this.closing = closing;
     }
 
     /**
@@ -52,17 +56,32 @@ final class WindowEventRelay implements WindowEventCallbacks
     {
         // Not held back like the focus events, because the program ends right after this one. A game may save its
         // progress in this hook, and until it is ready it may not have loaded any.
-        if (!gameReady.isDone()) return;
+        // A second click comes here while the first still waits in closing. A game may not expect the hook twice.
+        if (gameReady.isDone() && !isClosing)
+        {
+            closingFailed = !passOnClosing();
+        }
+        isClosing = true;
+        closing.accept(closingFailed);
+        isClosing = false;
+    }
+
+    /**
+     * @return Whether the game's hook ended normally
+     */
+    private boolean passOnClosing()
+    {
         try
         {
             game.onWindowClosing();
+            return true;
         }
         catch (Throwable e)
         {
             // Passed on to Java's window code, it would skip the step there that closes the window.
             Logger.error("Exception in onWindowClosing(): " + e);
             GameLoop.reportUncaught(e);
-            failedClosing.run();
+            return false;
         }
     }
 
