@@ -58,6 +58,9 @@ public interface WindowEventCallbacks
      * This is called before the window actually closes, allowing you
      * to save game state or show a confirmation dialog.
      * <p>
+     * This is not called if the user closes the window before {@code init()} and {@code onGameLoopStart()} have
+     * finished, because the game may not have loaded its state yet. The window still closes.
+     * <p>
      * Note: This does not prevent the window from closing. If you need
      * to prevent closing, handle it in your window close operation.
      */

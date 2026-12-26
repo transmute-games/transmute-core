@@ -6,8 +6,8 @@ import java.awt.EventQueue;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Passes window events on to a game. Focus events wait until the game is initialized: the window opens inside
- * the engine's constructor, before the game loop and the game's own fields exist.
+ * Passes window events on to a game. Until the game is initialized, focus events wait and a closing window is not
+ * passed on: the window opens inside the engine's constructor, before the game loop and the game's own fields exist.
  */
 final class WindowEventRelay implements WindowEventCallbacks
 {
@@ -44,8 +44,12 @@ final class WindowEventRelay implements WindowEventCallbacks
     @Override
     public void onWindowClosing()
     {
-        // Cannot wait: the program ends right after this event.
-        game.onWindowClosing();
+        // Not held back like the focus events, because the program ends right after this one. A game may save its
+        // progress in this hook, and until it is ready it may not have loaded any.
+        if (gameReady.isDone())
+        {
+            game.onWindowClosing();
+        }
     }
 
     @Override
