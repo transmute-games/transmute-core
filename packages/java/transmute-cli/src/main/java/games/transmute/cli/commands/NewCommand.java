@@ -5,6 +5,8 @@ import games.transmute.cli.ProjectGenerator;
 import games.transmute.cli.util.InteractivePrompt;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
 
 import static games.transmute.cli.CliConstants.*;
 
@@ -64,8 +66,7 @@ public class NewCommand implements Command {
             printSuccessMessage(projectName);
             
         } catch (IOException e) {
-            System.err.println("Error generating project: " + e.getMessage());
-            e.printStackTrace();
+            System.err.println("Error generating project: " + describe(e));
             System.exit(1);
         }
     }
@@ -78,6 +79,19 @@ public class NewCommand implements Command {
     @Override
     public String getDescription() {
         return "Create a new project";
+    }
+    
+    /**
+     * Java's own message for these two errors is only the path, without what went wrong there.
+     */
+    private String describe(IOException e) {
+        if (e instanceof AccessDeniedException) {
+            return e.getMessage() + ": Permission denied";
+        }
+        if (e instanceof FileAlreadyExistsException) {
+            return e.getMessage() + ": File exists";
+        }
+        return e.getMessage();
     }
     
     private void printSuccessMessage(String projectName) {
