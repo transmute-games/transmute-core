@@ -37,10 +37,11 @@ The installer will:
 
 ```bash
 # Unix/macOS
-TRANSMUTE_CLI_VERSION=0.1.0-ALPHA curl -fsSL https://raw.githubusercontent.com/transmute-games/transmute-core/master/scripts/install-cli.sh | sh
+curl -fsSL https://raw.githubusercontent.com/transmute-games/transmute-core/master/scripts/install-cli.sh | \
+  TRANSMUTE_CLI_VERSION=1.0.9 sh
 
 # Windows PowerShell
-$env:TRANSMUTE_CLI_VERSION="0.1.0-ALPHA"; irm https://raw.githubusercontent.com/transmute-games/transmute-core/master/scripts/install-cli.ps1 | iex
+$env:TRANSMUTE_CLI_VERSION="1.0.9"; irm https://raw.githubusercontent.com/transmute-games/transmute-core/master/scripts/install-cli.ps1 | iex
 ```
 
 ### For Contributors
