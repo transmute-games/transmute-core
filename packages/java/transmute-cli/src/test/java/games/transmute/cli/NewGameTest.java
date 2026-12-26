@@ -91,7 +91,7 @@ public class NewGameTest {
                     CLI_JAR.toString(), game, template, width);
 
                 String size = sizeAfter("Screen: ", shown);
-                assertEquals(template, size, sizeAfter("Drawing at ", runReportingItsSize(games.resolve(game))));
+                assertEquals(template, size, sizeAfter("Drawing at ", runReportingItsScreen(games.resolve(game))));
                 if (width.equals("800")) {
                     assertEquals(template, "800x600", size);
                 }
@@ -111,8 +111,29 @@ public class NewGameTest {
                 .replaceFirst("(?m)^height=.*", "height=200")
                 .replaceFirst("(?m)^scale=.*", "scale=3"));
 
-            String output = runReportingItsSize(games.resolve(template));
+            String output = runReportingItsScreen(games.resolve(template));
             assertTrue(template + "\n" + output, output.contains("Drawing at 400x200, scaled by 3\n"));
+        }
+    }
+
+    /**
+     * The bug: with another background in its manifest, a platformer game kept the old one, and an rpg game drew the
+     * new one but failed its own check, because each Game.java held a color of its own.
+     */
+    @Test
+    public void newGameTakesItsBackgroundFromItsManifest() throws Exception {
+        Path games = temp.newFolder("games").toPath();
+        for (String template : CliConstants.AVAILABLE_TEMPLATES) {
+            run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", template, "-t", template, "-y");
+            Path manifest = games.resolve(template + "/src/main/resources/gamespec.properties");
+            Files.writeString(manifest, Files.readString(manifest)
+                .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
+                .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
+                .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200"));
+
+            String output = runReportingItsScreen(games.resolve(template));
+            assertTrue(template + "\n" + output, output.contains("Mostly colored 150,90,200\n"));
+            assertTrue(template + "\n" + output, output.contains("headless ok"));
         }
     }
 
@@ -150,26 +171,44 @@ public class NewGameTest {
     }
 
     /**
-     * Runs the game's own main method on the engine it carries. Only the harness is replaced: the game's screen is
-     * out of reach from outside main, and the harness is the one engine class that main hands the finished game to.
+     * Runs the game's own main method, with its own check, on the engine it carries. Only the harness is replaced: the
+     * game's screen is out of reach from outside main, and the harness is the one engine class that main hands the
+     * finished game to.
      */
-    private String runReportingItsSize(Path game) throws IOException, InterruptedException {
+    private String runReportingItsScreen(Path game) throws IOException, InterruptedException {
         Path harness = Files.writeString(temp.newFolder().toPath().resolve("GameHarness.java"), """
             package TransmuteCore.util.verify;
 
-            public abstract class GameHarness implements AutoCloseable {
+            import java.util.Arrays;
+            import java.util.Map;
+            import java.util.function.Function;
+            import java.util.stream.Collectors;
+
+            public record GameHarness(TransmuteCore.core.TransmuteCore game) implements AutoCloseable {
                 public static GameHarness of(java.util.function.Supplier<? extends TransmuteCore.core.TransmuteCore> game) {
                     var made = game.get();
-                    var screen = made.getPixelContext();
-                    System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight()
-                        + ", scaled by " + made.getConfig().getScale());
-                    System.exit(0);
-                    return null;
+                    made.initForHarness();
+                    return new GameHarness(made);
                 }
-                public abstract GameHarness step(int frames);
-                public abstract TransmuteCore.core.interfaces.services.IRenderer renderer();
-                public abstract TransmuteCore.core.TransmuteCore game();
-                public abstract void close();
+                public GameHarness step(int frames) {
+                    for (int i = 0; i < frames; i++) {
+                        game.stepFrame(1);
+                    }
+                    var screen = game.getPixelContext();
+                    System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight()
+                        + ", scaled by " + game.getConfig().getScale());
+                    int color = Arrays.stream(screen.getPixels()).boxed()
+                        .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+                        .entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+                    System.out.println("Mostly colored "
+                        + (color >> 16 & 255) + "," + (color >> 8 & 255) + "," + (color & 255));
+                    return this;
+                }
+                public TransmuteCore.core.interfaces.services.IRenderer renderer() {
+                    return game.getPixelContext();
+                }
+                public void close() {
+                }
             }
             """);
         return run(game, "sh", "-ec", """

@@ -67,13 +67,13 @@ public class PlatformerTemplate implements ProjectTemplate {
             
             public class Game extends TransmuteCore {
             
-                public static final int CLEAR = Color.toPixelInt(40, 60, 80, 255);
-            
+                private final int clearColor;
                 private Player player;
                 private List<Platform> platforms;
             
-                public Game(GameConfig config) {
+                public Game(GameConfig config, int clearColor) {
                     super(config);
+                    this.clearColor = clearColor;
                 }
             
                 @Override
@@ -98,7 +98,7 @@ public class PlatformerTemplate implements ProjectTemplate {
                 @Override
                 public void render(Manager manager, IRenderer renderer) {
                     Context ctx = (Context) renderer;
-                    ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), CLEAR);
+                    ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), clearColor);
                     for (Platform platform : platforms) {
                         platform.render(ctx);
                     }
@@ -123,15 +123,15 @@ public class PlatformerTemplate implements ProjectTemplate {
                         .showStartScreen(false)
                         .build();
                     if (headless) {
-                        try (GameHarness harness = GameHarness.of(() -> new Game(config))) {
+                        try (GameHarness harness = GameHarness.of(() -> new Game(config, spec.getClearColor()))) {
                             harness.step(90);
-                            FrameAssert.assertPixel(harness.renderer(), 0, 0, CLEAR);
+                            FrameAssert.assertPixel(harness.renderer(), 0, 0, spec.getClearColor());
                             System.out.println("headless ok onGround="
                                 + ((Game) harness.game()).getPlayer().isOnGround());
                         }
                         return;
                     }
-                    new Game(config).start();
+                    new Game(config, spec.getClearColor()).start();
                 }
             }
             """.formatted(vars.get("PACKAGE_NAME"));
