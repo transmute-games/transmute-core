@@ -1,8 +1,10 @@
 package games.eval.menu;
 
 import TransmuteCore.core.GameSpec;
+import TransmuteCore.graphics.Color;
 import TransmuteCore.graphics.Context;
 import TransmuteCore.input.SimulatedInput;
+import TransmuteCore.util.verify.FrameAssert;
 import TransmuteCore.util.verify.GameHarness;
 import org.junit.Rule;
 import org.junit.Test;
@@ -56,6 +58,23 @@ public class MenuEvalTest
             assertEquals(400, screen.getWidth());
             assertEquals(200, screen.getHeight());
             assertEquals(3, harness.game().getConfig().getScale());
+        }
+    }
+
+    /** The bug: editing the background in gamespec.properties had no effect, because the game held a color of its own. */
+    @Test
+    public void takesItsBackgroundFromTheManifest() throws IOException
+    {
+        String manifest = Files.readString(Path.of("src/main/resources/gamespec.properties"))
+            .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
+            .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
+            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200");
+        GameSpec spec = GameSpec.loadFile(Files.writeString(temp.newFile().toPath(), manifest));
+
+        try (GameHarness harness = GameHarness.of(() -> new MenuGame(MenuGame.config(spec, true), spec)))
+        {
+            harness.step(1);
+            FrameAssert.assertPixel(harness.renderer(), 0, 0, Color.toPixelInt(150, 90, 200, 255));
         }
     }
 }

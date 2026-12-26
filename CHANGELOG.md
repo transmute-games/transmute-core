@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Platformer and RPG games made with `transmute new` use the screen width typed at its prompt, instead of always 320x240, and the size it shows is the size of the game
 - Changing `width`, `height` or `scale` in a new game's `gamespec.properties` changes the size of that game, instead of having no effect
 - Changing `clear.r`, `clear.g` or `clear.b` in a new game's `gamespec.properties` changes its background and passes `./gradlew verifyHeadless` in every template, instead of having no effect on a platformer game and failing that check in an RPG game
+- Changing `clear.r`, `clear.g` or `clear.b` in the `gamespec.properties` of the collect-coin or menu-state eval fixture, or of a game copied from one, changes its background and passes `./gradlew verifyHeadless`, instead of failing that check in collect-coin and having no effect on menu-state
 - Changing `spawn.player` or `spawn.player.color` in a new RPG game's `gamespec.properties` changes where its player starts and its color, instead of having no effect
 - Changing `width`, `height` or `scale` in the `gamespec.properties` of a Java example or eval fixture, or of a game copied from one, changes its size, instead of having no effect
 - A Java game whose `init()` throws logs why, closes its window and ends with exit code 1, instead of leaving a blank window open. A game with `stopOnException(false)` still goes on after an exception

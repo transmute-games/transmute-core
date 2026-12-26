@@ -19,7 +19,6 @@ import TransmuteCore.world.World;
 public class CollectGame extends TransmuteCore
 {
     public static final int TILE = 16;
-    public static final int CLEAR = Color.toPixelInt(20, 20, 30, 255);
     public static final int PLAYER_COLOR = Color.toPixelInt(100, 200, 255, 255);
 
     private final GameSpec spec;
@@ -117,7 +116,7 @@ public class CollectGame extends TransmuteCore
             try (GameHarness harness = GameHarness.of(() -> new CollectGame(config, spec)))
             {
                 harness.step(1);
-                FrameAssert.assertPixel(harness.renderer(), TILE + 1, TILE + 1, CLEAR);
+                FrameAssert.assertPixel(harness.renderer(), TILE + 1, TILE + 1, spec.getClearColor());
                 System.out.println("collect headless ok collected="
                     + ((CollectGame) harness.game()).getCollected()
                     + " hash=0x" + Integer.toHexString(FrameAssert.hash(harness.renderer())));
