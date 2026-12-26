@@ -70,20 +70,24 @@ public class MenuGame extends TransmuteCore
         return GameSpec.loadClasspath("gamespec.properties");
     }
 
-    public static GameConfig headlessConfig(GameSpec spec)
+    public static GameConfig config(GameSpec spec, boolean headless)
     {
+        GameConfig manifest = spec.toGameConfig();
         return new GameConfig.Builder()
-            .title(spec.getTitle()).version("1.0.0").size(320, 180).scale(1)
-            .headless(true).showStartScreen(false).build();
+            .title(manifest.getTitle())
+            .version(manifest.getVersion())
+            .size(manifest.getWidth(), manifest.getHeight())
+            .scale(manifest.getScale())
+            .headless(headless)
+            .showStartScreen(false)
+            .build();
     }
 
     public static void main(String[] args)
     {
         GameSpec spec = loadSpec();
         boolean headless = args.length > 0 && "--headless".equals(args[0]);
-        GameConfig config = new GameConfig.Builder()
-            .title(spec.getTitle()).version("1.0.0").size(320, 180)
-            .scale(headless ? 1 : 2).headless(headless).showStartScreen(false).build();
+        GameConfig config = config(spec, headless);
         if (headless)
         {
             try (GameHarness harness = GameHarness.of(() -> new MenuGame(config, spec)))
