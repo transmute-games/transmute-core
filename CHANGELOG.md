@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `transmute new` without `-y` uses the defaults when nothing can answer its questions, such as in a script, instead of stopping with a Java stack trace
 - Platformer and RPG games made with `transmute new` use the screen width typed at its prompt, instead of always 320x240, and the size it shows is the size of the game
 - Changing `width`, `height` or `scale` in a new game's `gamespec.properties` changes the size of that game, instead of having no effect
+- Changing `clear.r`, `clear.g` or `clear.b` in a new game's `gamespec.properties` changes its background and passes `./gradlew verifyHeadless` in every template, instead of having no effect on a platformer game and failing that check in an RPG game
 
 ### Changed
 
