@@ -8,6 +8,7 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -20,9 +21,10 @@ import static org.junit.Assert.assertTrue;
 /**
  * Stated intent: a game whose onEngineStart(), init(), update() or render() throws logs why and ends with a
  * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
- * player closes the window does so in any case. A game that quits with shutdown() ends without an exception from a
- * frame drawn after that. Each game is its own program, started the way a player starts it. They have no window,
- * because the engine's tests run without a display, so a game here reports its closing window to the engine itself.
+ * player closes the window does so in any case. A game that quits with shutdown() ends without an exception from an
+ * update() or render() that was still running, and saves first. Each game is its own program, started the way a
+ * player starts it. They have no window, because the engine's tests run without a display, so a game here reports its
+ * closing window to the engine itself.
  */
 public class FailedGameTest
 {
@@ -101,17 +103,46 @@ public class FailedGameTest
     @Test
     public void aGameThatQuitsInUpdateLogsNoException() throws Exception
     {
-        String log = logOfGameEndingWith(0, "quit");
-        assertTrue(log, log.contains(SAVED));
-        assertFalse(log, log.contains("Exception"));
+        assertQuitsWithoutException("quit");
     }
 
     @Test
     public void aGameThatQuitsWhileAnotherThreadDrawsLogsNoException() throws Exception
     {
-        String log = logOfGameEndingWith(0, "quit-while-drawing");
+        assertQuitsWithoutException("quit-while-drawing");
+    }
+
+    @Test
+    public void aGameThatQuitsWhileAnotherThreadUpdatesLogsNoException() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating");
+    }
+
+    @Test
+    public void aGameThatQuitsWhileAnotherThreadIsAboutToPauseItLogsNoException() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,pause");
+    }
+
+    @Test
+    public void aGameThatTwoThreadsQuitAtOnceLogsNoException() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,quit-in-update-too");
+    }
+
+    /** A window that closes ends the program as soon as onWindowClosing(), where a game may quit, returns. */
+    @Test
+    public void aGameWhoseWindowClosesWhileAnotherThreadQuitsItStillSaves() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,window-closes-too");
+    }
+
+    @Test
+    public void aGameThatExitsInUpdateDoesNotWaitForThatUpdate() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "exit-in-update");
         assertTrue(log, log.contains(SAVED));
-        assertFalse(log, log.contains("Exception"));
+        assertFalse(log, log.contains(LATE));
     }
 
     @Test
@@ -141,6 +172,14 @@ public class FailedGameTest
 
     private static final int UPDATED = 42;
     private static final String SAVED = "progress saved";
+    private static final String LATE = "quit a second late";
+
+    private void assertQuitsWithoutException(String failure) throws Exception
+    {
+        String log = logOfGameEndingWith(0, failure);
+        assertTrue(log, log.contains(SAVED));
+        assertFalse(log, log.contains("Exception"));
+    }
 
     private String logOfGameEndingWith(int code, String failure) throws Exception
     {
@@ -172,6 +211,7 @@ public class FailedGameTest
         private final CompletableFuture<Thread> inFrame = new CompletableFuture<>();
         private final CompletableFuture<Void> quitting = new CompletableFuture<>();
         private StringBuilder scene = new StringBuilder("village");
+        private long exitedAt;
         private int updates;
         private int renders;
 
@@ -194,8 +234,21 @@ public class FailedGameTest
                 .stopOnException(!failures.contains("go-on"))
                 .build();
             FailingGame game = new FailingGame(config, GameSpec.loadFile(Path.of(args[1])));
+            if (failures.contains("exit-in-update"))
+            {
+                Runtime.getRuntime().addShutdownHook(new Thread(game::shutdown));
+            }
             game.start();
-            if (List.of("last-frame", "quit-while-drawing", "draw-waits-for-quit").contains(args[0]))
+            if (failures.contains("window-closes-too"))
+            {
+                game.inFrame.join();
+                new Thread(game::shutdown).start();
+                game.waitUntilStopped();
+                game.shutdown();
+                System.exit(0);
+            }
+            if (!Collections.disjoint(failures,
+                List.of("last-frame", "quit-while-drawing", "quit-while-updating", "draw-waits-for-quit")))
             {
                 game.inFrame.join();
                 game.shutdown();
@@ -254,6 +307,25 @@ public class FailedGameTest
                     shutdown();
                 }
             }
+            if (failures.contains("quit-while-updating"))
+            {
+                inFrame.complete(Thread.currentThread());
+                goOnAfterShutdown();
+                if (failures.contains("pause"))
+                {
+                    pause();
+                }
+                if (failures.contains("quit-in-update-too"))
+                {
+                    shutdown();
+                }
+                scene.append(" by day");
+            }
+            if (failures.contains("exit-in-update"))
+            {
+                exitedAt = System.nanoTime();
+                System.exit(0);
+            }
             if (failures.contains("last-frame"))
             {
                 inFrame.complete(Thread.currentThread());
@@ -282,7 +354,7 @@ public class FailedGameTest
             if (failures.contains("quit-while-drawing"))
             {
                 inFrame.complete(Thread.currentThread());
-                goOnDrawingAfterShutdown();
+                goOnAfterShutdown();
             }
             if (failures.contains("draw-waits-for-quit"))
             {
@@ -308,18 +380,27 @@ public class FailedGameTest
             {
                 waitFor(inFrame.join());
             }
+            if (failures.contains("exit-in-update") && System.nanoTime() - exitedAt >= TimeUnit.SECONDS.toNanos(1))
+            {
+                System.out.println(LATE);
+            }
             System.out.println(SAVED);
             scene = null;
         }
 
-        /** Long enough for a shutdown() that does not wait for this draw to let go of the scene it uses. */
-        private void goOnDrawingAfterShutdown()
+        /** Long enough for a shutdown() that does not wait for this frame to let go of the scene it uses. */
+        private void goOnAfterShutdown()
+        {
+            waitUntilStopped();
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+        }
+
+        private void waitUntilStopped()
         {
             while (isRunning())
             {
                 Thread.onSpinWait();
             }
-            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
         }
 
         private static void waitFor(Thread thread)
