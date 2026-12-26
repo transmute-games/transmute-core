@@ -102,6 +102,7 @@ public class InteractivePrompt {
         String packageName = promptString("Package Name", defaultPackage);
         
         return ProjectConfig.builder()
+            .template(template)
             .gameTitle(title)
             .gameVersion(version)
             .screenWidth(width)
@@ -112,9 +113,9 @@ public class InteractivePrompt {
     /**
      * Display configuration summary.
      */
-    public void displayConfigSummary(String template, ProjectConfig config) {
+    public void displayConfigSummary(ProjectConfig config) {
         System.out.println("\n--- Configuration ---");
-        System.out.println("Template: " + template);
+        System.out.println("Template: " + config.getTemplate());
         System.out.println("Title: " + config.getGameTitle());
         System.out.println("Version: " + config.getGameVersion());
         System.out.println("Screen: " + config.getScreenWidth() + "x" + config.getScreenHeight() 

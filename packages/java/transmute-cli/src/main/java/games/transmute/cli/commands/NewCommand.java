@@ -55,12 +55,12 @@ public class NewCommand implements Command {
                 InteractivePrompt prompt = new InteractivePrompt();
                 ProjectConfig.Builder builder = prompt.configure(projectName, template);
                 config = builder.build();
-                prompt.displayConfigSummary(template, config);
+                prompt.displayConfigSummary(config);
             } else {
-                config = ProjectConfig.builder().build();
+                config = ProjectConfig.builder().template(template).build();
             }
             
-            generator.generateProject(projectName, template, config);
+            generator.generateProject(projectName, config);
             printSuccessMessage(projectName);
             
         } catch (IOException e) {

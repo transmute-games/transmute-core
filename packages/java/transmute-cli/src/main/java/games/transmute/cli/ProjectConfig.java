@@ -7,6 +7,7 @@ import static games.transmute.cli.CliConstants.*;
  * Use the Builder to create instances.
  */
 public class ProjectConfig {
+    private String template;
     private String gameTitle;
     private String gameVersion;
     private int screenWidth;
@@ -15,6 +16,7 @@ public class ProjectConfig {
     private String transmuteVersion;
     
     private ProjectConfig(Builder builder) {
+        this.template = builder.template;
         this.gameTitle = builder.gameTitle;
         this.gameVersion = builder.gameVersion;
         this.screenWidth = builder.screenWidth;
@@ -24,6 +26,7 @@ public class ProjectConfig {
     }
     
     // Getters
+    public String getTemplate() { return template; }
     public String getGameTitle() { return gameTitle; }
     public String getGameVersion() { return gameVersion; }
     public int getScreenWidth() { return screenWidth; }
@@ -58,12 +61,18 @@ public class ProjectConfig {
      * Builder for ProjectConfig.
      */
     public static class Builder {
+        private String template = DEFAULT_TEMPLATE;
         private String gameTitle = DEFAULT_GAME_TITLE;
         private String gameVersion = DEFAULT_GAME_VERSION;
         private int screenWidth = DEFAULT_SCREEN_WIDTH;
         private int screenScale = DEFAULT_SCREEN_SCALE;
         private String packageName = DEFAULT_PACKAGE_NAME;
         private String transmuteVersion = ENGINE_VERSION;
+        
+        public Builder template(String template) {
+            this.template = template;
+            return this;
+        }
         
         public Builder gameTitle(String gameTitle) {
             this.gameTitle = gameTitle;
