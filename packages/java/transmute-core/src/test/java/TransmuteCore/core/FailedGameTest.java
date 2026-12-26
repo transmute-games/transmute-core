@@ -9,6 +9,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
@@ -66,6 +67,14 @@ public class FailedGameTest
     }
 
     @Test
+    public void aCrashReportThatFailsStillEndsTheGame() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "static-field-in-update,crash-report");
+        assertTrue(log, log.contains("failed in crash-report"));
+        assertTrue(log, log.contains(SAVED));
+    }
+
+    @Test
     public void aSaveThatFailsStillEndsTheGame() throws Exception
     {
         String log = logOfGameEndingWith(1, "update,onShutdown");
@@ -78,6 +87,15 @@ public class FailedGameTest
     public void aGameThatQuitsIsNotAFailedGame() throws Exception
     {
         String log = logOfGameEndingWith(0, "quit");
+        assertTrue(log, log.contains(SAVED));
+    }
+
+    /** onShutdown() waits for the game thread, so that nothing changes while it saves. */
+    @Test
+    public void aGameThatQuitsWhileItsLastFrameFailsEnds() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "last-frame");
+        assertTrue(log, log.contains("failed in last-frame"));
         assertTrue(log, log.contains(SAVED));
     }
 
@@ -121,6 +139,8 @@ public class FailedGameTest
         // Static, because onEngineStart() runs before a game's own fields are set.
         private static List<String> failures;
         private final GameSpec spec;
+        private final CompletableFuture<Thread> updating = new CompletableFuture<>();
+        private final CompletableFuture<Void> quitting = new CompletableFuture<>();
         private StringBuilder scene = new StringBuilder("village");
         private int updates;
         private int renders;
@@ -134,12 +154,22 @@ public class FailedGameTest
         public static void main(String[] args)
         {
             failures = List.of(args[0].split(","));
+            if (failures.contains("crash-report"))
+            {
+                Thread.setDefaultUncaughtExceptionHandler((thread, error) -> failIn("crash-report"));
+            }
             GameConfig config = new GameConfig.Builder()
                 .headless(true)
                 .showStartScreen(false)
                 .stopOnException(!failures.contains("go-on"))
                 .build();
-            new FailingGame(config, GameSpec.loadFile(Path.of(args[1]))).start();
+            FailingGame game = new FailingGame(config, GameSpec.loadFile(Path.of(args[1])));
+            game.start();
+            if (failures.contains("last-frame"))
+            {
+                game.updating.join();
+                game.shutdown();
+            }
         }
 
         private static void failIn(String method)
@@ -180,6 +210,12 @@ public class FailedGameTest
             {
                 shutdown();
             }
+            if (failures.contains("last-frame"))
+            {
+                updating.complete(Thread.currentThread());
+                quitting.join();
+                failIn("last-frame");
+            }
             if (++updates == 1)
             {
                 failIn("update");
@@ -202,8 +238,25 @@ public class FailedGameTest
         public void onShutdown()
         {
             failIn("onShutdown");
+            if (failures.contains("last-frame"))
+            {
+                quitting.complete(null);
+                waitFor(updating.join());
+            }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        private static void waitFor(Thread thread)
+        {
+            try
+            {
+                thread.join();
+            }
+            catch (InterruptedException e)
+            {
+                throw new IllegalStateException(e);
+            }
         }
     }
 

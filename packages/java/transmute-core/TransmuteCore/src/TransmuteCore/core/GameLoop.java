@@ -5,6 +5,8 @@ import TransmuteCore.core.interfaces.GameLoopExceptionHandler;
 import TransmuteCore.core.interfaces.LifecycleCallbacks;
 import TransmuteCore.util.Logger;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Handles the fixed-timestep game loop with delta time calculations.
  * Provides frame rate control and optional FPS/update logging.
@@ -33,7 +35,7 @@ public class GameLoop implements Runnable
         Manager getManager();
     }
     
-    private volatile boolean isRunning = false;
+    private final AtomicBoolean running = new AtomicBoolean();
     private volatile boolean isPaused = false;
     private int targetFPS = 60;
     private boolean fpsVerbose = false;
@@ -89,8 +91,7 @@ public class GameLoop implements Runnable
      */
     public synchronized void start(String threadName)
     {
-        if (isRunning) return;
-        isRunning = true;
+        if (!running.compareAndSet(false, true)) return;
         gameThread = new Thread(this, threadName);
         gameThread.setPriority(Thread.MAX_PRIORITY);
         gameThread.start();
@@ -99,10 +100,20 @@ public class GameLoop implements Runnable
     /**
      * Stops the game loop.
      */
-    public synchronized void stop()
+    public void stop()
     {
-        if (!isRunning) return;
-        isRunning = false;
+        stopIfRunning();
+    }
+    
+    /**
+     * Takes no lock: a game may wait for its game thread in {@code onShutdown()}, and the last frame of that
+     * thread may fail and come here.
+     *
+     * @return Whether this call stopped the loop, so that only one caller goes on to end the game
+     */
+    boolean stopIfRunning()
+    {
+        return running.compareAndSet(true, false);
     }
     
     /**
@@ -112,7 +123,7 @@ public class GameLoop implements Runnable
      */
     public synchronized void pause()
     {
-        if (!isRunning || isPaused) return;
+        if (!running.get() || isPaused) return;
         isPaused = true;
         
         // Call lifecycle hook
@@ -128,7 +139,7 @@ public class GameLoop implements Runnable
      */
     public synchronized void resume()
     {
-        if (!isRunning || !isPaused) return;
+        if (!running.get() || !isPaused) return;
         isPaused = false;
         
         // Call lifecycle hook
@@ -146,7 +157,7 @@ public class GameLoop implements Runnable
     {
         if (!initialize())
         {
-            isRunning = false;
+            running.set(false);
             if (failedStartCallback != null)
             {
                 failedStartCallback.run();
@@ -164,7 +175,7 @@ public class GameLoop implements Runnable
         int frames = 0, updates = 0;
         long lastVerbose = System.currentTimeMillis();
         
-        while (isRunning)
+        while (running.get())
         {
             // If paused, sleep and skip update/render
             if (isPaused)
@@ -304,10 +315,10 @@ public class GameLoop implements Runnable
     {
         if (failedFrameCallback != null)
         {
-            // Before isRunning changes, which tells the callback whether stop() came first.
+            // Before the loop is stopped here, so the callback can tell whether stop() came first.
             failedFrameCallback.run();
         }
-        isRunning = false;
+        stop();
     }
     
     /**
@@ -315,7 +326,7 @@ public class GameLoop implements Runnable
      */
     public boolean isRunning()
     {
-        return isRunning;
+        return running.get();
     }
     
     /**
@@ -398,7 +409,16 @@ public class GameLoop implements Runnable
     {
         Logger.error("Error in game loop (" + phase + "): " + error);
         Thread thread = Thread.currentThread();
-        thread.getUncaughtExceptionHandler().uncaughtException(thread, error);
+        try
+        {
+            thread.getUncaughtExceptionHandler().uncaughtException(thread, error);
+        }
+        catch (Throwable e)
+        {
+            // Java itself ignores what this handler throws. Here it would leave the game open.
+            Logger.error("Exception in the uncaught exception handler: " + e);
+            e.printStackTrace();
+        }
     }
     
     /**

@@ -247,8 +247,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     public synchronized void shutdown()
     {
-        if (!gameLoop.isRunning()) return;
-        gameLoop.stop();
+        if (!gameLoop.stopIfRunning()) return;
         
         // Call lifecycle hook before cleanup
         onShutdown();
@@ -273,13 +272,9 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void endFailedRun()
     {
-        synchronized (this)
-        {
-            // After shutdown() the last frame may still draw, and fails because the window is gone. That game has
-            // ended normally.
-            if (!gameLoop.isRunning()) return;
-            gameLoop.stop();
-        }
+        // After shutdown() the last frame may still draw, and fails because the window is gone. That game has
+        // ended normally.
+        if (!gameLoop.stopIfRunning()) return;
         try
         {
             onShutdown();
