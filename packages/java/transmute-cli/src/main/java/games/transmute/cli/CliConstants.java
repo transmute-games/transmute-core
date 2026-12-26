@@ -42,8 +42,11 @@ public final class CliConstants {
     public static final String DEFAULT_GAME_TITLE = "My Game";
     public static final String DEFAULT_GAME_VERSION = "1.0.0";
     public static final String DEFAULT_PACKAGE_NAME = "com.example.game";
-    public static final int DEFAULT_SCREEN_WIDTH = 640;
     public static final int DEFAULT_SCREEN_SCALE = 2;
+
+    public static int defaultScreenWidth(String template) {
+        return template.equals(TEMPLATE_BASIC) ? 640 : 320;
+    }
 
     // URLs
     public static final String REPOSITORY_URL = "https://github.com/transmute-games/transmute-core";
