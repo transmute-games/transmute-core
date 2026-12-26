@@ -16,6 +16,8 @@ import TransmuteCore.assets.AssetManager;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
+import javax.swing.JFrame;
+
 /**
  * {@code TransmuteCore} is the main game engine class.
  * <br>
@@ -64,7 +66,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private final Object managerLock = new Object(); //Lock for thread-safe Manager initialization
     
     // Not private: the tests have no window, so they report its events here.
-    final WindowEventRelay windowEvents = new WindowEventRelay(this);
+    final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endFailedClosing);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
     // Held while the game loop draws a frame, so that shutdown() on another thread can wait for its end.
@@ -313,6 +315,16 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             Logger.error("Exception in onShutdown(): " + e);
             e.printStackTrace();
         }
+        System.exit(1);
+    }
+
+    /**
+     * Ends the program after a failed {@link #onWindowClosing()}. The window would end it with exit code 0, as if
+     * the game had saved. A game that gave its window another close operation decides itself when it ends.
+     */
+    private void endFailedClosing()
+    {
+        if (gameWindow != null && gameWindow.getFrame().getDefaultCloseOperation() != JFrame.EXIT_ON_CLOSE) return;
         System.exit(1);
     }
 

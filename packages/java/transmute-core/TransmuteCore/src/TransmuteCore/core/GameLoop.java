@@ -402,12 +402,20 @@ public class GameLoop implements Runnable
     }
     
     /**
-     * An exception handler takes only an Exception, so an Error always ends the game. It still goes to the
-     * thread's own handler, where a game may report crashes and which prints it by default.
+     * An exception handler takes only an Exception, so an Error always ends the game.
      */
     private void reportError(String phase, Error error)
     {
         Logger.error("Error in game loop (" + phase + "): " + error);
+        reportUncaught(error);
+    }
+    
+    /**
+     * Passes an error on to the current thread's own handler, where a game may report crashes and which prints it
+     * by default.
+     */
+    static void reportUncaught(Throwable error)
+    {
         Thread thread = Thread.currentThread();
         try
         {

@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing a Java game's window before `init()` is done no longer calls `onWindowClosing()`, so a game that saves there keeps the player's saved progress instead of replacing it with values it has not loaded yet. The window now also closes when that hook would have thrown because `init()` was not done
 - A Java game that quits with `shutdown()` ends without an exception in its terminal from a frame drawn after its window is gone. No new frame is drawn after the call, and a frame that another thread is drawing is finished before `onShutdown()` runs and the window closes
 - Setting `clear.a` below 255 in the `gamespec.properties` of a Java game no longer fails its tests and `./gradlew verifyHeadless`. `GameSpec.getClearColor()` now returns the background as the game shows it, blended over black, instead of the color before blending
+- A Java game whose `onWindowClosing()` throws while the player closes its window, for example because it cannot save on a full disk, logs why, closes its window and ends with exit code 1, instead of staying open after every click on the close button. A game with `stopOnException(false)` ends then too
 
 ### Changed
 
