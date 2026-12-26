@@ -14,23 +14,46 @@ import static games.transmute.cli.CliConstants.*;
 public class InteractivePrompt {
     
     private final BufferedReader reader;
+    private boolean inputEnded;
     
     public InteractivePrompt() {
         this.reader = new BufferedReader(new InputStreamReader(System.in));
     }
     
     /**
+     * Asks a question. An empty answer means its default: Enter was pressed, or nothing can answer.
+     */
+    private String ask(String question) {
+        if (inputEnded) {
+            return "";
+        }
+        System.out.print(question);
+        String answer;
+        try {
+            answer = reader.readLine();
+        } catch (IOException e) {
+            // The input cannot be read at all, as under GNU nohup or once the terminal is gone.
+            answer = null;
+        }
+        if (answer == null) {
+            inputEnded = true;
+            System.out.println("\n\nNo answer to read. Using the defaults from here on; -y skips the questions.");
+            return "";
+        }
+        return answer.trim();
+    }
+    
+    /**
      * Prompt for a template selection.
      */
-    public String promptTemplate(String defaultTemplate) throws IOException {
+    public String promptTemplate(String defaultTemplate) {
         System.out.println("Available templates:");
         for (int i = 0; i < AVAILABLE_TEMPLATES.size(); i++) {
             String tmpl = AVAILABLE_TEMPLATES.get(i);
             String marker = tmpl.equals(defaultTemplate) ? " (default)" : "";
             System.out.println("  " + (i + 1) + ". " + tmpl + marker);
         }
-        System.out.print("\nSelect template [" + defaultTemplate + "]: ");
-        String input = reader.readLine().trim();
+        String input = ask("\nSelect template [" + defaultTemplate + "]: ");
         
         if (input.isEmpty()) {
             return defaultTemplate;
@@ -57,18 +80,16 @@ public class InteractivePrompt {
     /**
      * Prompt for a string value with a default.
      */
-    public String promptString(String prompt, String defaultValue) throws IOException {
-        System.out.print(prompt + " [" + defaultValue + "]: ");
-        String input = reader.readLine().trim();
+    public String promptString(String prompt, String defaultValue) {
+        String input = ask(prompt + " [" + defaultValue + "]: ");
         return input.isEmpty() ? defaultValue : input;
     }
     
     /**
      * Prompt for an integer value with a default.
      */
-    public int promptInt(String prompt, int defaultValue) throws IOException {
-        System.out.print(prompt + " [" + defaultValue + "]: ");
-        String input = reader.readLine().trim();
+    public int promptInt(String prompt, int defaultValue) {
+        String input = ask(prompt + " [" + defaultValue + "]: ");
         if (input.isEmpty()) {
             return defaultValue;
         }
@@ -82,7 +103,7 @@ public class InteractivePrompt {
     /**
      * Run interactive configuration for a project.
      */
-    public ProjectConfig.Builder configure(String projectName, String defaultTemplate) throws IOException {
+    public ProjectConfig.Builder configure(String projectName, String defaultTemplate) {
         System.out.println("\n=== Transmute Project Generator ===\n");
         System.out.println("Creating project: " + projectName);
         System.out.println();

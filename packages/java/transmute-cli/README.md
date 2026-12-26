@@ -69,6 +69,8 @@ Interactive mode (recommended):
 transmute new my-game
 ```
 
+Where nothing can answer its questions, such as in a script, the CLI uses their defaults.
+
 Non-interactive with defaults:
 
 ```bash

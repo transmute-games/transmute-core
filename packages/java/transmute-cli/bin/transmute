@@ -2,6 +2,9 @@
 # Transmute CLI Wrapper
 # This script wraps the Java JAR to provide a cleaner CLI experience
 
+# With its input closed, Java opens one of its own files in that place, and the CLI would read it as answers.
+(: 3<&0) 2>/dev/null || exec </dev/null
+
 # Get the directory where this script is located
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
