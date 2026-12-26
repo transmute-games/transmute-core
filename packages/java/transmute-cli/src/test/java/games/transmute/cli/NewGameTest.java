@@ -219,7 +219,7 @@ public class NewGameTest {
     }
 
     private String failToMakeMyGame(Path games) throws IOException, InterruptedException {
-        return run(games, "sh", "-c", "\"$JAVA_HOME/bin/java\" -jar \"$0\" new my-game -y || [ $? -eq 1 ]",
+        return run(games, "sh", "-c", "\"$JAVA_HOME/bin/java\" -jar \"$0\" new my-game -y; [ $? -eq 1 ]",
             CLI_JAR.toString());
     }
 
