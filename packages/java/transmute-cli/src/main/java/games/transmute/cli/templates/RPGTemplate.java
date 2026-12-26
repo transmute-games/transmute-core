@@ -103,11 +103,7 @@ public class RPGTemplate implements ProjectTemplate {
                     world.solidColor(Color.toPixelInt(60, 60, 80, 255));
             
                     // spawn.player makes an actor that no key moves, so a Player takes its place.
-                    World.Actor spawn = world.removeActor("player");
-                    if (spawn == null) {
-                        throw new IllegalStateException("gamespec.properties must define spawn.player");
-                    }
-                    player = new Player(spawn);
+                    player = new Player(world.removeActor("player"));
                     world.add(player);
             
                     var coin = world.findTrigger("coin");
@@ -137,6 +133,11 @@ public class RPGTemplate implements ProjectTemplate {
             
                 public static void main(String[] args) {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
+                    // Read before the window opens: a game that fails after that leaves it open and blank.
+                    World.Actor spawn = spec.createWorld().findActor("player");
+                    if (spawn == null) {
+                        throw new IllegalStateException("gamespec.properties must define spawn.player");
+                    }
                     boolean headless = args.length > 0 && "--headless".equals(args[0]);
                     GameConfig manifest = spec.toGameConfig();
                     GameConfig config = new GameConfig.Builder()
@@ -150,13 +151,12 @@ public class RPGTemplate implements ProjectTemplate {
                     if (headless) {
                         try (GameHarness harness = GameHarness.of(() -> new Game(config, spec))) {
                             harness.step(1);
-                            // From the manifest, not from the Player, so a game that ignores spawn.player fails here.
-                            World.Actor spawn = spec.createWorld().findActor("player");
                             Camera camera = ((Game) harness.game()).camera;
+                            // Looks where the manifest puts the player, so a game that ignores spawn.player fails.
                             FrameAssert.assertPixel(
                                 harness.renderer(),
-                                camera.worldToScreenX(spawn.getX() + spawn.getWidth() / 2f),
-                                camera.worldToScreenY(spawn.getY() + spawn.getHeight() / 2f),
+                                camera.worldToScreenX(spawn.getX()) + spawn.getWidth() / 2,
+                                camera.worldToScreenY(spawn.getY()) + spawn.getHeight() / 2,
                                 Color.tint(spec.getClearColor(), spawn.getColor()));
                             System.out.println("headless ok");
                         }
