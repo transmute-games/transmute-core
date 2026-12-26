@@ -36,7 +36,9 @@ public void render(Manager manager, IRenderer renderer) {
 
 Imports come from `TransmuteCore.core` for `TransmuteCore`, `GameConfig`, and `Manager`; `IRenderer` is in `TransmuteCore.core.interfaces.services`, and `Context` is in `TransmuteCore.graphics`.
 
-If `init()` throws, the game logs why, closes its window and ends with exit code 1. To go on instead, catch the exception in `init()`, or build the configuration with `.stopOnException(false)`, which also keeps the game running after exceptions in `update` and `render`. A Java `Error`, such as a static field that fails to load, always ends the game.
+If `onEngineStart()`, `init()`, `update` or `render` throws, the game logs why, closes its window and ends with exit code 1. To go on instead, catch the exception where it is thrown, or build the configuration with `.stopOnException(false)`. A Java `Error`, such as a static field that fails to load, always ends the game.
+
+After a failed `update` or `render`, the engine calls `onShutdown()` before it ends the game, so a game that saves its progress there keeps it. The failed method may have stopped halfway through a change. `onShutdown()` is not called when `onEngineStart()` or `init()` fails, because the game may not have loaded any progress yet.
 
 ## Services
 

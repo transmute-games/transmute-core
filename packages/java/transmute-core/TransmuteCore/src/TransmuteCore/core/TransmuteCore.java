@@ -69,6 +69,11 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * Creates the game engine instance with a GameConfig.
      * This constructor does NOT automatically start the game loop.
      * Call {@link #start()} explicitly when ready.
+     * <p>
+     * If {@link #onEngineStart()} throws, the engine logs why, closes the window and passes the exception on. A
+     * {@code main} method that does not catch it then ends with exit code 1. With
+     * {@link GameConfig.Builder#stopOnException(boolean) stopOnException(false)} the game goes on after an
+     * exception, but not after an {@link Error}.
      *
      * @param config The game configuration.
      */
@@ -142,21 +147,50 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             this::updateCallback,
             this::renderCallback,
             windowEvents::gameReady,
-            this::endFailedStart
+            this::endFailedStart,
+            this::endFailedRun
         );
         gameLoop.setTargetFPS(config.getTargetFPS());
         gameLoop.setFpsVerbose(config.isFpsVerbose());
         
-        // Call lifecycle hook after engine initialization
-        onEngineStart();
+        runEngineStartHook();
+    }
+
+    /**
+     * Does not end the program itself when the hook fails: the code that creates the game may catch the
+     * exception, as a test does. Uncaught, it ends the program once the window no longer keeps it alive.
+     */
+    private void runEngineStartHook()
+    {
+        try
+        {
+            onEngineStart();
+        }
+        catch (Exception e)
+        {
+            Logger.error("Exception in onEngineStart(): %s", e.getMessage());
+            if (gameConfig.isStopOnException())
+            {
+                closeWindow();
+                throw e;
+            }
+            e.printStackTrace();
+        }
+        catch (Error e)
+        {
+            Logger.error("Error in onEngineStart(): " + e);
+            closeWindow();
+            throw e;
+        }
     }
 
     /**
      * Starts the game loop by creating a new thread which starts
      * the {@code run()} method.
      * <p>
-     * If {@link #init()} or {@link #onGameLoopStart()} throws, the engine logs why and ends the program with
-     * exit code 1, which closes the window. {@link #onShutdown()} is not called. With
+     * If {@link #init()}, {@link #onGameLoopStart()}, {@link #update} or {@link #render} throws, the engine logs
+     * why and ends the program with exit code 1, which closes the window. {@link #onShutdown()} is called first
+     * when {@link #update} or {@link #render} threw, but not after a failed start. With
      * {@link GameConfig.Builder#stopOnException(boolean) stopOnException(false)} the game goes on after an
      * exception, but not after an {@link Error}.
      */
@@ -230,6 +264,31 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void endFailedStart()
     {
+        System.exit(1);
+    }
+
+    /**
+     * Ends the program after a failed {@link #update} or {@link #render}. The game was running, so it gets
+     * {@link #onShutdown()} to save its progress.
+     */
+    private void endFailedRun()
+    {
+        synchronized (this)
+        {
+            // After shutdown() the last frame may still draw, and fails because the window is gone. That game has
+            // ended normally.
+            if (!gameLoop.isRunning()) return;
+            gameLoop.stop();
+        }
+        try
+        {
+            onShutdown();
+        }
+        catch (Throwable e)
+        {
+            Logger.error("Exception in onShutdown(): " + e);
+            e.printStackTrace();
+        }
         System.exit(1);
     }
 
@@ -314,14 +373,19 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         if (renderPipeline != null) {
             renderPipeline.cleanUp();
         }
-        if (gameWindow != null) {
-            gameWindow.cleanUp();
-        }
+        closeWindow();
         // Clean up via global instance if available
         AssetManager globalAssetManager = AssetManager.getGlobalInstance();
         if (globalAssetManager != null)
         {
             globalAssetManager.cleanUp();
+        }
+    }
+
+    private void closeWindow()
+    {
+        if (gameWindow != null) {
+            gameWindow.cleanUp();
         }
     }
 

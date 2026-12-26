@@ -23,6 +23,7 @@ public class GameLoop implements Runnable
     private final Runnable renderCallback;
     private final Runnable startedCallback;
     private final Runnable failedStartCallback;
+    private final Runnable failedFrameCallback;
     
     /**
      * Functional interface for lazy Manager access.
@@ -55,7 +56,7 @@ public class GameLoop implements Runnable
      */
     public GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback)
     {
-        this(cortex, context, managerProvider, lifecycleCallbacks, exceptionHandler, stopOnException, updateCallback, renderCallback, null, null);
+        this(cortex, context, managerProvider, lifecycleCallbacks, exceptionHandler, stopOnException, updateCallback, renderCallback, null, null, null);
     }
     
     /**
@@ -63,8 +64,10 @@ public class GameLoop implements Runnable
      *                            when the loop goes on to update and render (can be null)
      * @param failedStartCallback Runs on the game thread, after the reason is logged, when a failed
      *                            {@code init()} or {@code onGameLoopStart()} ends the loop (can be null)
+     * @param failedFrameCallback Runs on the game thread, after the reason is logged, when a failed update or
+     *                            render ends the loop, or fails after {@link #stop()} (can be null)
      */
-    GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback, Runnable startedCallback, Runnable failedStartCallback)
+    GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback, Runnable startedCallback, Runnable failedStartCallback, Runnable failedFrameCallback)
     {
         this.cortex = cortex;
         this.context = context;
@@ -76,6 +79,7 @@ public class GameLoop implements Runnable
         this.renderCallback = renderCallback;
         this.startedCallback = startedCallback;
         this.failedStartCallback = failedStartCallback;
+        this.failedFrameCallback = failedFrameCallback;
     }
     
     /**
@@ -201,9 +205,15 @@ public class GameLoop implements Runnable
                 {
                     if (handleGameLoopException("update", e))
                     {
-                        isRunning = false;
+                        endFailedFrame();
                         return; // Stop the game loop
                     }
+                }
+                catch (Error e)
+                {
+                    reportError("update", e);
+                    endFailedFrame();
+                    return;
                 }
                 
                 unprocessed -= 1;
@@ -237,9 +247,15 @@ public class GameLoop implements Runnable
                 {
                     if (handleGameLoopException("render", e))
                     {
-                        isRunning = false;
+                        endFailedFrame();
                         return; // Stop the game loop
                     }
+                }
+                catch (Error e)
+                {
+                    reportError("render", e);
+                    endFailedFrame();
+                    return;
                 }
             }
             
@@ -279,13 +295,19 @@ public class GameLoop implements Runnable
         }
         catch (Error e)
         {
-            // An exception handler takes only an Exception, so an Error always ends the start. It still goes to
-            // the thread's own handler, where a game may report crashes and which prints it by default.
-            Logger.error("Error in game loop (init): " + e);
-            Thread thread = Thread.currentThread();
-            thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
+            reportError("init", e);
             return false;
         }
+    }
+    
+    private void endFailedFrame()
+    {
+        if (failedFrameCallback != null)
+        {
+            // Before isRunning changes, which tells the callback whether stop() came first.
+            failedFrameCallback.run();
+        }
+        isRunning = false;
     }
     
     /**
@@ -366,6 +388,17 @@ public class GameLoop implements Runnable
     public FrameMetrics getFrameMetrics()
     {
         return frameMetrics;
+    }
+    
+    /**
+     * An exception handler takes only an Exception, so an Error always ends the game. It still goes to the
+     * thread's own handler, where a game may report crashes and which prints it by default.
+     */
+    private void reportError(String phase, Error error)
+    {
+        Logger.error("Error in game loop (" + phase + "): " + error);
+        Thread thread = Thread.currentThread();
+        thread.getUncaughtExceptionHandler().uncaughtException(thread, error);
     }
     
     /**
