@@ -42,6 +42,7 @@ public class GameLoop implements Runnable
     private double delta = 0;
     
     private Thread gameThread;
+    private volatile Thread frameThread; //The thread inside an update or render, null between them
     private final FrameMetrics frameMetrics = new FrameMetrics();
     
     /**
@@ -201,11 +202,14 @@ public class GameLoop implements Runnable
                 long updateStart = System.nanoTime();
                 try
                 {
-                    cortex.update(managerProvider.getManager(), delta);
-                    if (updateCallback != null)
+                    runUnlessStopped(() ->
                     {
-                        updateCallback.run();
-                    }
+                        cortex.update(managerProvider.getManager(), delta);
+                        if (updateCallback != null)
+                        {
+                            updateCallback.run();
+                        }
+                    });
                     updates++;
                     
                     // Record update time
@@ -246,7 +250,7 @@ public class GameLoop implements Runnable
                 {
                     if (renderCallback != null)
                     {
-                        renderCallback.run();
+                        runUnlessStopped(renderCallback);
                     }
                     frames++;
                     
@@ -282,6 +286,54 @@ public class GameLoop implements Runnable
                 updates = 0;
             }
         }
+    }
+    
+    private void runUnlessStopped(Runnable updateOrRender)
+    {
+        frameThread = Thread.currentThread();
+        try
+        {
+            // In this order, because a thread that quits the game first stops the loop and then reads frameThread:
+            // either nothing runs here, or that thread knows to wait for it.
+            if (running.get())
+            {
+                updateOrRender.run();
+            }
+        }
+        finally
+        {
+            frameThread = null;
+        }
+    }
+    
+    /**
+     * @return Whether the current thread is inside an update or render
+     */
+    boolean isInFrame()
+    {
+        return frameThread == Thread.currentThread();
+    }
+    
+    /**
+     * @return Whether another thread is inside an update or render that can still end
+     */
+    boolean isFrameUnderWayElsewhere()
+    {
+        Thread thread = frameThread;
+        return thread != null && thread != Thread.currentThread() && !hasCalledExit(thread);
+    }
+    
+    /**
+     * {@code System.exit()} never returns. It waits for the program's shutdown hooks, and one of those may be what
+     * quits the game.
+     */
+    private static boolean hasCalledExit(Thread thread)
+    {
+        for (StackTraceElement call : thread.getStackTrace())
+        {
+            if (call.getClassName().equals("java.lang.Runtime") && call.getMethodName().equals("exit")) return true;
+        }
+        return false;
     }
     
     /**

@@ -14,7 +14,7 @@ import TransmuteCore.util.Util;
 import TransmuteCore.assets.AssetManager;
 
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 
 import javax.swing.JFrame;
 
@@ -69,8 +69,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endFailedClosing);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
-    // Held while the game loop draws a frame, so that shutdown() on another thread can wait for its end.
-    private final ReentrantLock drawing = new ReentrantLock();
+    private boolean waitingForFrame; //Whether shutdown() waits for an update or render, guarded by this object's lock
 
     /**
      * Creates the game engine instance with a GameConfig.
@@ -215,7 +214,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     public boolean isRunning()
     {
-        // Takes no lock: render() may ask this while shutdown() holds the lock and waits for that frame.
+        // Takes no lock: a game may wait for its game thread in onShutdown(), while shutdown() holds the lock, and
+        // the last frame of that thread may ask this.
         return gameLoop.isRunning();
     }
     
@@ -254,14 +254,24 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * Gracefully shuts down the game loop and cleans up resources.
      * This method is thread-safe.
      * <p>
-     * No new frame is drawn after this call. If another thread is drawing one, this waits up to a second for it
-     * to finish before it calls {@link #onShutdown()} and closes the window.
+     * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
+     * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window.
      */
     public synchronized void shutdown()
     {
-        if (!gameLoop.stopIfRunning()) return;
+        if (!gameLoop.stopIfRunning())
+        {
+            // The caller may end the program next, so this returns only after the call that quits the game has
+            // called onShutdown(). The frame that call waits for must not wait for it in turn.
+            waitWhile(() -> waitingForFrame && !gameLoop.isInFrame());
+            return;
+        }
         
-        waitForFrameBeingDrawn();
+        // Limited, because update() or render() may itself wait for the thread that is quitting the game.
+        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+        waitingForFrame = true;
+        waitWhile(() -> gameLoop.isFrameUnderWayElsewhere() && limit - System.nanoTime() > 0);
+        waitingForFrame = false;
 
         // Call lifecycle hook before cleanup
         onShutdown();
@@ -270,16 +280,18 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     }
 
     /**
-     * Returns at once on the thread that draws, where a game may call {@link #shutdown()} from {@link #render}.
+     * Lets go of this object's lock while it waits, because the frame may need it to end, for example to call
+     * {@link #pause()} or a synchronized method of the game.
      */
-    private void waitForFrameBeingDrawn()
+    private void waitWhile(BooleanSupplier condition)
     {
         try
         {
-            // Limited, because render() may itself wait for the thread that is quitting the game.
-            if (drawing.tryLock(1, TimeUnit.SECONDS))
+            while (condition.getAsBoolean())
             {
-                drawing.unlock();
+                // Asks again each millisecond. A frame that had to report its end would need the lock for that,
+                // and onShutdown() may wait for the game thread while it holds the lock.
+                wait(1);
             }
         }
         catch (InterruptedException e)
@@ -346,17 +358,10 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void renderCallback()
     {
-        drawing.lock();
-        try {
-            // Checked under the lock: once shutdown() has passed it, no frame may start.
-            if (!gameLoop.isRunning()) return;
-            if (renderPipeline != null) {
-                renderPipeline.render();
-            } else if (gameConfig.isHeadless() && ctx != null) {
-                renderHeadlessFrame();
-            }
-        } finally {
-            drawing.unlock();
+        if (renderPipeline != null) {
+            renderPipeline.render();
+        } else if (gameConfig.isHeadless() && ctx != null) {
+            renderHeadlessFrame();
         }
     }
 
