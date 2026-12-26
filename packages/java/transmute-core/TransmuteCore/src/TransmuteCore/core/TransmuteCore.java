@@ -70,6 +70,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
     private boolean waitingForFrame; //Whether shutdown() waits for an update or render, guarded by this object's lock
+    private volatile boolean shutdownFailed; //Whether onShutdown() threw after shutdown()
 
     /**
      * Creates the game engine instance with a GameConfig.
@@ -256,8 +257,25 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * <p>
      * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
      * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window.
+     * <p>
+     * If {@link #onShutdown()} throws, the engine logs why and ends the program with exit code 1, which closes the
+     * window. This does not return then, unless the program is already ending.
      */
-    public synchronized void shutdown()
+    public void shutdown()
+    {
+        // Asked without the lock: System.exit() waits for the program's shutdown hooks, and one of them may call this
+        // while the thread that exits is in a synchronized method of the game.
+        if (!shutdownFailed)
+        {
+            quit();
+        }
+        if (shutdownFailed && !isProgramEnding())
+        {
+            System.exit(1);
+        }
+    }
+
+    private synchronized void quit()
     {
         if (!gameLoop.stopIfRunning())
         {
@@ -274,9 +292,38 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         waitingForFrame = false;
 
         // Call lifecycle hook before cleanup
-        onShutdown();
+        try
+        {
+            onShutdown();
+        }
+        catch (Throwable e)
+        {
+            Logger.error("Exception in onShutdown(): " + e);
+            // Before the report, because a game's crash handler may end the program itself, and a shutdown hook that
+            // calls shutdown() would then wait for the lock this thread holds.
+            shutdownFailed = true;
+            GameLoop.reportUncaught(e);
+            return;
+        }
         
         cleanUp();
+    }
+
+    /**
+     * A shutdown hook that calls {@code System.exit()} waits for itself, and the program never ends.
+     */
+    private static boolean isProgramEnding()
+    {
+        try
+        {
+            // Java answers this only by refusing changes to its hooks. This one was never added.
+            Runtime.getRuntime().removeShutdownHook(new Thread());
+            return false;
+        }
+        catch (IllegalStateException e)
+        {
+            return true;
+        }
     }
 
     /**
