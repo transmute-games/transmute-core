@@ -88,6 +88,13 @@ public class RenderPipeline
         renderer.clear();
         cortex.render(managerProvider.getManager(), renderer);
         
+        // The game may quit in render(), which cleans up this pipeline and closes the window.
+        if (nativeImage == null)
+        {
+            g.dispose();
+            return;
+        }
+
         // Composite context to hardware-accelerated volatile image
         Graphics2D volatileGraphics = nativeImage.createGraphics();
         volatileGraphics.drawImage(renderer.getImage(), 0, 0, null);
