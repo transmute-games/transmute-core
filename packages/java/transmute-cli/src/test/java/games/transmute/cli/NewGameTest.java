@@ -11,15 +11,16 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 public class NewGameTest {
 
     private static final String JAVA_HOME = System.getProperty("java.home");
-    private static final Pattern README_COMMANDS =
-        Pattern.compile("## Building Generated Projects\n.*?```bash\n(.*?)```", Pattern.DOTALL);
+    private static final Path CLI_JAR = Path.of(System.getProperty("transmute.cli.jar"));
 
     @Rule
     public TemporaryFolder temp = new TemporaryFolder();
@@ -41,20 +42,46 @@ public class NewGameTest {
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {
-        Matcher commands = README_COMMANDS.matcher(Files.readString(Path.of("README.md")));
-        assertTrue("the README has no commands for building a new game", commands.find());
-
         // Without --headless, the game would open a window and wait for a player to close it.
-        String script = commands.group(1)
+        String script = readmeCommands("## Building Generated Projects")
             .replace("./gradlew run", "./gradlew run --args=--headless")
             .replace("./gradlew", "./gradlew --no-daemon --console=plain '-Dmaven.repo.local="
                 + temp.newFolder("empty-maven-local") + "'");
         run(folderWithNewGame(), "sh", "-ec", script);
     }
 
+    /** The bug: the README ran a JAR named after a version that the build does not use, so Java found no file. */
+    @Test
+    public void readmeCommandForRunningABuiltCliMakesANewGame() throws Exception {
+        assumeFalse("a release build names its JAR after the release, unlike the build in the README",
+            Boolean.getBoolean("transmute.cli.release"));
+
+        // Holds only the JAR this build made: the real folder can also hold one from before the version changed.
+        Path repository = temp.newFolder("repository").toPath();
+        Path jar = repository.resolve(Path.of("../../..").toRealPath().relativize(CLI_JAR.toRealPath()));
+        Files.createDirectories(jar.getParent());
+        Files.copy(CLI_JAR, jar);
+
+        // The empty lines press Enter at each of the CLI's questions.
+        String script = readmeCommands("### For Contributors").lines()
+            .filter(line -> line.startsWith("java "))
+            .map(line -> "yes '' | \"$JAVA_HOME/bin/java\"" + line.substring("java".length()))
+            .collect(Collectors.joining("\n"));
+        run(repository, "sh", "-ec", script);
+
+        assertTrue(script, Files.exists(repository.resolve("my-game/build.gradle")));
+    }
+
+    private static String readmeCommands(String heading) throws IOException {
+        Matcher commands = Pattern.compile(Pattern.quote(heading) + "\n.*?```bash\n(.*?)```", Pattern.DOTALL)
+            .matcher(Files.readString(Path.of("README.md")));
+        assertTrue("the README has no commands under " + heading, commands.find());
+        return commands.group(1);
+    }
+
     private Path folderWithNewGame() throws IOException, InterruptedException {
         Path games = temp.newFolder("games").toPath();
-        run(games, JAVA_HOME + "/bin/java", "-jar", System.getProperty("transmute.cli.jar"), "new", "my-game", "-y");
+        run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", "my-game", "-y");
         return games;
     }
 
