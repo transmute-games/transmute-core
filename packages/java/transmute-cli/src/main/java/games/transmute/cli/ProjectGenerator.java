@@ -13,7 +13,7 @@ import java.util.Map;
  */
 public class ProjectGenerator {
 
-    public void generateProject(String projectName, String templateName, ProjectConfig config) throws IOException {
+    public void generateProject(String projectName, ProjectConfig config) throws IOException {
         Path projectPath = Paths.get(projectName);
 
         // Check if directory already exists
@@ -26,7 +26,7 @@ public class ProjectGenerator {
             throw new IOException("Project name cannot be empty");
         }
 
-        System.out.println("Generating project '" + projectName + "' with template '" + templateName + "'...");
+        System.out.println("Generating project '" + projectName + "' with template '" + config.getTemplate() + "'...");
 
         // Create project directory
         Files.createDirectories(projectPath);
@@ -46,7 +46,7 @@ public class ProjectGenerator {
         createProjectStructure(projectPath, config);
 
         // Generate files from template
-        generateFromTemplate(projectPath, templateName, projectName, config);
+        generateFromTemplate(projectPath, projectName, config);
 
         copyGradleWrapper(projectPath);
         copyEngine(projectPath, config.getTransmuteVersion());
@@ -62,7 +62,7 @@ public class ProjectGenerator {
         Files.createDirectories(projectPath.resolve("src/main/resources"));
     }
 
-    private void generateFromTemplate(Path projectPath, String templateName, String projectName, ProjectConfig config) throws IOException {
+    private void generateFromTemplate(Path projectPath, String projectName, ProjectConfig config) throws IOException {
         Map<String, String> vars = new HashMap<>();
         vars.put("PROJECT_NAME", projectName);
         vars.put("GAME_TITLE", config.getGameTitle());
@@ -74,7 +74,7 @@ public class ProjectGenerator {
         vars.put("SCREEN_SCALE", String.valueOf(config.getScreenScale()));
 
         // Get appropriate template and generate
-        ProjectTemplate template = getTemplate(templateName);
+        ProjectTemplate template = getTemplate(config.getTemplate());
         template.generate(projectPath, config, vars);
     }
 

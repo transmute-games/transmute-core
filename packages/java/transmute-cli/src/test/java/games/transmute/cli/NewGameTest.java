@@ -39,6 +39,20 @@ public class NewGameTest {
         assertTrue(output, output.contains("headless ok"));
     }
 
+    /** The bug: the CLI asked which template to use, then made a basic game whatever the answer. */
+    @Test
+    public void newGameIsMadeFromTheTemplatePickedAtThePrompt() throws Exception {
+        Path games = temp.newFolder("games").toPath();
+
+        // Picks 2, platformer, then presses Enter at each of the CLI's other questions.
+        String output = run(games, "sh", "-ec",
+            "printf '2\\n\\n\\n\\n\\n\\n' | \"$JAVA_HOME/bin/java\" -jar \"$0\" new my-game",
+            CLI_JAR.toString());
+
+        // Of the three templates, only platformer has this file.
+        assertTrue(output, Files.exists(games.resolve("my-game/src/main/java/com/example/mygame/Platform.java")));
+    }
+
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {
