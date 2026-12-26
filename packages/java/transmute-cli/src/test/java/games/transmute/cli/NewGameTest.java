@@ -137,6 +137,27 @@ public class NewGameTest {
         }
     }
 
+    /** The bug: an rpg game kept its blue player at tile 2,2 whatever its manifest said, and its own check passed. */
+    @Test
+    public void newRpgGameTakesItsPlayerFromItsManifest() throws Exception {
+        Path games = temp.newFolder("games").toPath();
+        run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", "rpg", "-t", "rpg", "-y");
+        Path manifest = games.resolve("rpg/src/main/resources/gamespec.properties");
+        String unedited = Files.readString(manifest);
+
+        // Tiles are 16 pixels. At 1,1 the camera rests in the level's corner. At 19,9 it has scrolled by 152,32.
+        // One start puts the player, the other a wall, in the screen's top left, and the game's check must allow both.
+        for (Map.Entry<String, String> player : Map.of("1,1", "16,16", "19,9", "152,112").entrySet()) {
+            Files.writeString(manifest, unedited
+                .replaceFirst("(?m)^spawn\\.player=.*", "spawn.player=" + player.getKey())
+                .replaceFirst("(?m)^spawn\\.player\\.color=.*", "spawn.player.color=255,60,60"));
+
+            String output = runReportingItsScreen(games.resolve("rpg"));
+            assertTrue(output, output.contains("Colored 255,60,60 from " + player.getValue() + "\n"));
+            assertTrue(output, output.contains("headless ok"));
+        }
+    }
+
     /** The bug: the CLI printed a Java stack trace under its plain message when the game's folder already existed. */
     @Test
     public void newGameInAFolderThatExistsEndsWithOneLine() throws Exception {
@@ -223,6 +244,7 @@ public class NewGameTest {
             import java.util.Map;
             import java.util.function.Function;
             import java.util.stream.Collectors;
+            import java.util.stream.IntStream;
 
             public record GameHarness(TransmuteCore.core.TransmuteCore game) implements AutoCloseable {
                 public static GameHarness of(java.util.function.Supplier<? extends TransmuteCore.core.TransmuteCore> game) {
@@ -237,12 +259,20 @@ public class NewGameTest {
                     var screen = game.getPixelContext();
                     System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight()
                         + ", scaled by " + game.getConfig().getScale());
-                    int color = Arrays.stream(screen.getPixels()).boxed()
+                    int[] pixels = screen.getPixels();
+                    int width = screen.getWidth();
+                    Arrays.stream(pixels).distinct().forEach(color -> {
+                        int[] colored = IntStream.range(0, pixels.length).filter(i -> pixels[i] == color).toArray();
+                        System.out.println("Colored " + rgb(color) + " from "
+                            + Arrays.stream(colored).map(i -> i % width).min().getAsInt() + "," + colored[0] / width);
+                    });
+                    System.out.println("Mostly colored " + rgb(Arrays.stream(pixels).boxed()
                         .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
-                        .entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
-                    System.out.println("Mostly colored "
-                        + (color >> 16 & 255) + "," + (color >> 8 & 255) + "," + (color & 255));
+                        .entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey()));
                     return this;
+                }
+                private static String rgb(int color) {
+                    return (color >> 16 & 255) + "," + (color >> 8 & 255) + "," + (color & 255);
                 }
                 public TransmuteCore.core.interfaces.services.IRenderer renderer() {
                     return game.getPixelContext();

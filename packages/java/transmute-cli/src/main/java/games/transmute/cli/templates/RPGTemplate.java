@@ -81,8 +81,6 @@ public class RPGTemplate implements ProjectTemplate {
             
             public class Game extends TransmuteCore {
             
-                public static final int TILE = 16;
-            
                 private final GameSpec spec;
                 private World world;
                 private Player player;
@@ -104,8 +102,8 @@ public class RPGTemplate implements ProjectTemplate {
                     world = spec.createWorld();
                     world.solidColor(Color.toPixelInt(60, 60, 80, 255));
             
-                    world.removeActor("player");
-                    player = new Player(TILE * 2, TILE * 2);
+                    // spawn.player makes an actor that no key moves, so a Player takes its place.
+                    player = new Player(world.removeActor("player"));
                     world.add(player);
             
                     var coin = world.findTrigger("coin");
@@ -135,6 +133,11 @@ public class RPGTemplate implements ProjectTemplate {
             
                 public static void main(String[] args) {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
+                    // Read before the window opens: a game that fails after that leaves it open and blank.
+                    World.Actor spawn = spec.createWorld().findActor("player");
+                    if (spawn == null) {
+                        throw new IllegalStateException("gamespec.properties must define spawn.player");
+                    }
                     boolean headless = args.length > 0 && "--headless".equals(args[0]);
                     GameConfig manifest = spec.toGameConfig();
                     GameConfig config = new GameConfig.Builder()
@@ -148,7 +151,13 @@ public class RPGTemplate implements ProjectTemplate {
                     if (headless) {
                         try (GameHarness harness = GameHarness.of(() -> new Game(config, spec))) {
                             harness.step(1);
-                            FrameAssert.assertPixel(harness.renderer(), TILE + 1, TILE + 1, spec.getClearColor());
+                            Camera camera = ((Game) harness.game()).camera;
+                            // Looks where the manifest puts the player, so a game that ignores spawn.player fails.
+                            FrameAssert.assertPixel(
+                                harness.renderer(),
+                                camera.worldToScreenX(spawn.getX()) + spawn.getWidth() / 2,
+                                camera.worldToScreenY(spawn.getY()) + spawn.getHeight() / 2,
+                                Color.tint(spec.getClearColor(), spawn.getColor()));
                             System.out.println("headless ok");
                         }
                         return;
@@ -168,12 +177,11 @@ public class RPGTemplate implements ProjectTemplate {
             import java.awt.event.KeyEvent;
             
             public class Player extends World.Actor {
-                public static final int SIZE = 16;
                 private final int moveSpeed = 2;
             
-                public Player(int x, int y) {
-                    super(x, y, SIZE, SIZE, 0xFF6496FF);
-                    named("player");
+                public Player(World.Actor spawn) {
+                    super(spawn.getX(), spawn.getY(), spawn.getWidth(), spawn.getHeight(), spawn.getColor());
+                    named(spawn.getName());
                 }
             
                 @Override
