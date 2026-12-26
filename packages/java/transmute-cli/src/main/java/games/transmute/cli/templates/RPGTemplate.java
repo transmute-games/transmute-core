@@ -82,7 +82,6 @@ public class RPGTemplate implements ProjectTemplate {
             public class Game extends TransmuteCore {
             
                 public static final int TILE = 16;
-                public static final int CLEAR = Color.toPixelInt(20, 20, 30, 255);
             
                 private final GameSpec spec;
                 private World world;
@@ -149,7 +148,7 @@ public class RPGTemplate implements ProjectTemplate {
                     if (headless) {
                         try (GameHarness harness = GameHarness.of(() -> new Game(config, spec))) {
                             harness.step(1);
-                            FrameAssert.assertPixel(harness.renderer(), TILE + 1, TILE + 1, CLEAR);
+                            FrameAssert.assertPixel(harness.renderer(), TILE + 1, TILE + 1, spec.getClearColor());
                             System.out.println("headless ok");
                         }
                         return;
