@@ -126,11 +126,12 @@ public class BasicTemplate implements ProjectTemplate {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
                     boolean headless = args.length > 0 && "--headless".equals(args[0]);
             
+                    GameConfig manifest = spec.toGameConfig();
                     GameConfig config = new GameConfig.Builder()
-                        .title(spec.getTitle())
-                        .version("%s")
-                        .size(%s, %s)
-                        .scale(%s)
+                        .title(manifest.getTitle())
+                        .version(manifest.getVersion())
+                        .size(manifest.getWidth(), manifest.getHeight())
+                        .scale(manifest.getScale())
                         .headless(headless)
                         .showStartScreen(false)
                         .build();
@@ -149,11 +150,7 @@ public class BasicTemplate implements ProjectTemplate {
             }
             """.formatted(
                 vars.get("PACKAGE_NAME"),
-                vars.get("GAME_TITLE"),
-                vars.get("GAME_VERSION"),
-                vars.get("SCREEN_WIDTH"),
-                vars.get("SCREEN_HEIGHT"),
-                vars.get("SCREEN_SCALE")
+                vars.get("GAME_TITLE")
             );
     }
 }

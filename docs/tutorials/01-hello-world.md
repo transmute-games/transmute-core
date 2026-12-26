@@ -54,9 +54,10 @@ public class Game extends TransmuteCore {
     public static void main(String[] args) {
         GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
         boolean headless = args.length > 0 && "--headless".equals(args[0]);
+        GameConfig manifest = spec.toGameConfig();
         GameConfig config = new GameConfig.Builder()
-            .title(spec.getTitle()).version("1.0")
-            .size(320, 180).scale(2)
+            .title(manifest.getTitle()).version(manifest.getVersion())
+            .size(manifest.getWidth(), manifest.getHeight()).scale(manifest.getScale())
             .headless(headless).showStartScreen(false).build();
 
         if (headless) {
@@ -77,8 +78,10 @@ public class Game extends TransmuteCore {
 
 ```properties
 title=Hello World
+version=1.0
 width=320
 height=180
+scale=2
 clear.r=32
 clear.g=32
 clear.b=64

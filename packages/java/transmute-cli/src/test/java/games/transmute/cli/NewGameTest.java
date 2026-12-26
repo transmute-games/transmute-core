@@ -99,6 +99,23 @@ public class NewGameTest {
         }
     }
 
+    /** The bug: a new game kept its size when its manifest was edited, because Game.java held a size of its own. */
+    @Test
+    public void newGameTakesItsSizeFromItsManifest() throws Exception {
+        Path games = temp.newFolder("games").toPath();
+        for (String template : CliConstants.AVAILABLE_TEMPLATES) {
+            run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", template, "-t", template, "-y");
+            Path manifest = games.resolve(template + "/src/main/resources/gamespec.properties");
+            Files.writeString(manifest, Files.readString(manifest)
+                .replaceFirst("(?m)^width=.*", "width=400")
+                .replaceFirst("(?m)^height=.*", "height=200")
+                .replaceFirst("(?m)^scale=.*", "scale=3"));
+
+            String output = runReportingItsSize(games.resolve(template));
+            assertTrue(template + "\n" + output, output.contains("Drawing at 400x200, scaled by 3\n"));
+        }
+    }
+
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {
@@ -142,8 +159,10 @@ public class NewGameTest {
 
             public abstract class GameHarness implements AutoCloseable {
                 public static GameHarness of(java.util.function.Supplier<? extends TransmuteCore.core.TransmuteCore> game) {
-                    var screen = game.get().getPixelContext();
-                    System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight());
+                    var made = game.get();
+                    var screen = made.getPixelContext();
+                    System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight()
+                        + ", scaled by " + made.getConfig().getScale());
                     System.exit(0);
                     return null;
                 }

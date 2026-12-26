@@ -82,8 +82,6 @@ public class RPGTemplate implements ProjectTemplate {
             public class Game extends TransmuteCore {
             
                 public static final int TILE = 16;
-                public static final int VIEW_W = %s;
-                public static final int VIEW_H = %s;
                 public static final int CLEAR = Color.toPixelInt(20, 20, 30, 255);
             
                 private final GameSpec spec;
@@ -116,7 +114,7 @@ public class RPGTemplate implements ProjectTemplate {
                         coin.setOnEnter(a -> collected++);
                     }
             
-                    camera = new Camera(VIEW_W, VIEW_H);
+                    camera = new Camera(getConfig().getWidth(), getConfig().getHeight());
                 }
             
                 @Override
@@ -139,11 +137,12 @@ public class RPGTemplate implements ProjectTemplate {
                 public static void main(String[] args) {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
                     boolean headless = args.length > 0 && "--headless".equals(args[0]);
+                    GameConfig manifest = spec.toGameConfig();
                     GameConfig config = new GameConfig.Builder()
-                        .title(spec.getTitle())
-                        .version("%s")
-                        .size(VIEW_W, VIEW_H)
-                        .scale(%s)
+                        .title(manifest.getTitle())
+                        .version(manifest.getVersion())
+                        .size(manifest.getWidth(), manifest.getHeight())
+                        .scale(manifest.getScale())
                         .headless(headless)
                         .showStartScreen(false)
                         .build();
@@ -158,13 +157,7 @@ public class RPGTemplate implements ProjectTemplate {
                     new Game(config, spec).start();
                 }
             }
-            """.formatted(
-                vars.get("PACKAGE_NAME"),
-                vars.get("SCREEN_WIDTH"),
-                vars.get("SCREEN_HEIGHT"),
-                vars.get("GAME_VERSION"),
-                vars.get("SCREEN_SCALE")
-            );
+            """.formatted(vars.get("PACKAGE_NAME"));
     }
     
     private String generatePlayerClass(Map<String, String> vars) {
