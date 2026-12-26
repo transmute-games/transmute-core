@@ -167,6 +167,27 @@ public class NewGameTest {
         run(folderWithNewGame(), "sh", "-ec", script);
     }
 
+    /** The bug: the README sent authors of an rpg game to its Entity and TileMap classes, which no new game has. */
+    @Test
+    public void readmeNamesOnlyClassesAndFilesThatNewGamesHave() throws Exception {
+        String readme = Files.readString(Path.of("README.md"));
+        Path games = temp.newFolder("games").toPath();
+        for (String template : CliConstants.AVAILABLE_TEMPLATES) {
+            Matcher example = find("transmute new (\\S+) -t " + template + "\n(.*?)```", readme);
+            String name = example.group(1);
+            run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", name, "-t", template, "-y");
+
+            String about = find("\n### " + template + "\n(.*?)\n#", readme).group(1) + example.group(2);
+            // Matches a path, or the name in "Player class", "Entity base class" and "Player and Platform classes".
+            Matcher named = find("src/\\S+|[A-Z]\\w+(?=( base)? class| and \\w+ classes)", about);
+            do {
+                String file = named.group().startsWith("src/") ? named.group()
+                    : "src/main/java/com/example/" + name.replace("-", "") + "/" + named.group() + ".java";
+                assertTrue(template + " has no " + file, Files.exists(games.resolve(name).resolve(file)));
+            } while (named.find());
+        }
+    }
+
     /** The bug: the README ran a JAR named after a version that the build does not use, so Java found no file. */
     @Test
     public void readmeCommandForRunningABuiltCliMakesANewGame() throws Exception {
@@ -242,6 +263,12 @@ public class NewGameTest {
         Matcher size = Pattern.compile(Pattern.quote(label) + "(\\d+x\\d+)").matcher(output);
         assertTrue(output, size.find());
         return size.group(1);
+    }
+
+    private static Matcher find(String pattern, String text) {
+        Matcher found = Pattern.compile(pattern, Pattern.DOTALL).matcher(text);
+        assertTrue("nothing matches " + pattern, found.find());
+        return found;
     }
 
     private static String readmeCommands(String heading) throws IOException {
