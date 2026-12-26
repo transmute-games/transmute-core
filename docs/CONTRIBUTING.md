@@ -22,7 +22,7 @@ Flox provides JDK 17, Bun, Node.js, Python 3.12, Clang, CMake, ShellCheck, and G
 | `bash scripts/check.sh docs` | Markdown, local links, real Mermaid rendering, LOC budgets, shell scripts |
 | `bash scripts/check.sh engine` | Java engine/CLI, Python tests, JavaScript/TypeScript tests, C tests, and all language examples |
 | `bash scripts/check.sh web` | Lint, TypeScript, static build, browser journeys and accessibility |
-| `bash scripts/check.sh release` | The CLI release command, against local repositories; publishes nothing |
+| `bash scripts/check.sh release` | The CLI release command and `install-cli.sh`, against local stand-ins; publishes nothing |
 
 The engine group publishes `transmute-core` into `build/maven-local` inside the checkout, not the shared `~/.m2`, so other projects on this computer keep the engine they were built against. External links are not fetched by local link validation; network availability is not a documentation correctness test.
 
