@@ -52,7 +52,7 @@ public interface IGameWindow
     BufferStrategy getBufferStrategy();
 
     /**
-     * Cleans up window resources.
+     * Closes the window. On another thread than the event dispatch thread, this may return before the window is gone.
      */
     void cleanUp();
 }

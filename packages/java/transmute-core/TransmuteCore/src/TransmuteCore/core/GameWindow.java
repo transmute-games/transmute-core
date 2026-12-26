@@ -6,6 +6,7 @@ import TransmuteCore.core.interfaces.WindowEventCallbacks;
 import java.awt.BorderLayout;
 import java.awt.Canvas;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.Graphics;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -123,12 +124,23 @@ public class GameWindow implements IGameWindow
         g = bs.getDrawGraphics();
     }
 
-    /**
-     * Method used to clean up memory used by
-     * certain processes.
-     */
     @Override
     public void cleanUp()
+    {
+        if (EventQueue.isDispatchThread())
+        {
+            close();
+        }
+        else
+        {
+            // Not waited for, as frame.dispose() would do on this thread. The window's thread may itself be waiting for
+            // this one: in System.exit() for a shutdown hook that quits the game, or for the lock of a game that quits.
+            EventQueue.invokeLater(this::close);
+        }
+    }
+
+    // Not private: the tests have no screen to open a window on, so their stand-in closes itself here.
+    void close()
     {
         g.dispose();
         bs.dispose();

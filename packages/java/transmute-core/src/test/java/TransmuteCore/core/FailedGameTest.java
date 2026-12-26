@@ -5,7 +5,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.awt.EventQueue;
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -23,8 +25,9 @@ import static org.junit.Assert.assertTrue;
  * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
  * player closes the window, or whose onShutdown() throws while it quits with shutdown(), does so in any case. A game
  * that quits with shutdown() ends without an exception from an update() or render() that was still running, and saves
- * first. Each game is its own program, started the way a player starts it. They have no window, because the engine's
- * tests run without a display, so a game here reports its closing window to the engine itself.
+ * first. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits it.
+ * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
+ * without a display, so a game here reports its closing window to the engine itself.
  */
 public class FailedGameTest
 {
@@ -178,6 +181,19 @@ public class FailedGameTest
     }
 
     @Test
+    public void aGameWhoseShutdownHookQuitsItSavesAndEndsWhenItsWindowCloses() throws Exception
+    {
+        assertQuitsWithoutException("shutdown-hook,window-closes");
+    }
+
+    /** An open window keeps the program alive. */
+    @Test
+    public void aGameThatAnotherThreadQuitsClosesItsWindow() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,window");
+    }
+
+    @Test
     public void aGameThatExitsInUpdateDoesNotWaitForThatUpdate() throws Exception
     {
         String log = logOfGameEndingWith(0, "shutdown-hook,exit-in-update");
@@ -228,8 +244,8 @@ public class FailedGameTest
             "title=RPG Example\nwidth=320\nheight=240\nworld.cols=40\nworld.rows=20\nworld.tile=big\n");
         Path log = temp.newFile().toPath();
         String java = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
-        Process program = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
-            FailingGame.class.getName(), failure, manifest.toString())
+        Process program = new ProcessBuilder(java, "-Djava.awt.headless=true", "-cp",
+            System.getProperty("java.class.path"), FailingGame.class.getName(), failure, manifest.toString())
             .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try
         {
@@ -260,6 +276,10 @@ public class FailedGameTest
         {
             super(config);
             this.spec = spec;
+            if (!Collections.disjoint(failures, List.of("window", "window-closes", "window-closes-too")))
+            {
+                gameWindow = new StandInWindow();
+            }
         }
 
         public static void main(String[] args)
@@ -295,8 +315,13 @@ public class FailedGameTest
                 game.inFrame.join();
                 new Thread(game::shutdown).start();
                 game.waitUntilStopped();
-                game.shutdown();
-                System.exit(0);
+                game.clickClose();
+                return;
+            }
+            if (failures.contains("window-closes"))
+            {
+                game.inFrame.join();
+                game.clickClose();
             }
             if (!Collections.disjoint(failures,
                 List.of("last-frame", "quit-while-drawing", "quit-while-updating", "draw-waits-for-quit")))
@@ -387,7 +412,7 @@ public class FailedGameTest
                 quitting.join();
                 failIn("last-frame");
             }
-            if (failures.contains("onWindowClosing"))
+            if (!Collections.disjoint(failures, List.of("onWindowClosing", "window-closes")))
             {
                 inFrame.complete(Thread.currentThread());
                 return;
@@ -424,6 +449,10 @@ public class FailedGameTest
         public void onWindowClosing()
         {
             failIn("onWindowClosing");
+            if (failures.contains("window-closes-too"))
+            {
+                shutdown();
+            }
         }
 
         @Override
@@ -441,6 +470,16 @@ public class FailedGameTest
             }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        /** As Java's window code does it: all on the event dispatch thread. */
+        private void clickClose()
+        {
+            EventQueue.invokeLater(() ->
+            {
+                windowEvents.onWindowClosing();
+                System.exit(0);
+            });
         }
 
         private synchronized void quitLocked()
@@ -470,6 +509,37 @@ public class FailedGameTest
                 thread.join();
             }
             catch (InterruptedException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /** Like a real window, it keeps the program alive until it closes, and closes only on the event dispatch thread. */
+    private static final class StandInWindow extends GameWindow
+    {
+        private final CompletableFuture<Void> closed = new CompletableFuture<>();
+
+        private StandInWindow()
+        {
+            super("RPG Example", 320, 240, 1);
+            new Thread(closed::join).start();
+        }
+
+        /** Another thread waits for that one, as in java.awt.Window.dispose(). */
+        @Override
+        void close()
+        {
+            if (EventQueue.isDispatchThread())
+            {
+                closed.complete(null);
+                return;
+            }
+            try
+            {
+                EventQueue.invokeAndWait(() -> closed.complete(null));
+            }
+            catch (InterruptedException | InvocationTargetException e)
             {
                 throw new IllegalStateException(e);
             }
