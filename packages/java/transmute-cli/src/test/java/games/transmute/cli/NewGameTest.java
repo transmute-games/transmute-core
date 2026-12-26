@@ -53,6 +53,31 @@ public class NewGameTest {
         assertTrue(output, Files.exists(games.resolve("my-game/src/main/java/com/example/mygame/Platform.java")));
     }
 
+    /** The bug: without -y, a script or an agent that gave the questions no answer got a Java stack trace and no game. */
+    @Test
+    public void newGameTakesTheDefaultsWhenNothingAnswersThePrompt() throws Exception {
+        Path installed = temp.newFolder("installed").toPath();
+        Files.copy(Path.of("bin/transmute"), installed.resolve("transmute"));
+        Files.copy(CLI_JAR, installed.resolve("transmute-cli.jar"));
+        Path games = temp.newFolder("games").toPath();
+
+        // GNU nohup gives a command the unreadable input.
+        String output = run(games, "sh", "-ec", """
+            PATH="$JAVA_HOME/bin:$PATH"
+            sh "$0" new empty < /dev/null
+            sh "$0" new unreadable 0> /dev/null
+            sh "$0" new closed <&-
+            echo platformer | sh "$0" new answered
+            """, installed.resolve("transmute").toString());
+
+        for (String game : new String[] {"empty", "unreadable", "closed"}) {
+            Path spec = games.resolve(game + "/src/main/resources/gamespec.properties");
+            assertTrue(output, Files.readString(spec).contains("title=" + game + "\n"));
+        }
+        // An answer given before the input ends still counts: of the templates, only platformer has this file.
+        assertTrue(output, Files.exists(games.resolve("answered/src/main/java/com/example/answered/Platform.java")));
+    }
+
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {

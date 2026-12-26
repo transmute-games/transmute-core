@@ -56,6 +56,11 @@ test {
     systemProperty 'transmute.cli.jar', fatJar.archiveFile.get().asFile.path
     systemProperty 'transmute.cli.release', project.hasProperty('releaseVersion')
 
+    // NewGameTest runs the command people install, which starts that JAR.
+    inputs.file('bin/transmute')
+        .withPropertyName('installedCommand')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+
     // NewGameTest runs commands out of the README; undeclared, an edit to them would leave the tests up to date.
     inputs.file('README.md')
         .withPropertyName('documentedCommands')

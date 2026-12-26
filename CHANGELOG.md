@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tutorial 2's walk and the cookbook's sprite atlas example animate at the speed they state and keep looping, instead of standing still
 - The CLI README's command for sharing a game works: `./gradlew distZip`, which every new game already has, replaces `./gradlew fatJar`, which none had
 - `transmute new` makes the game from the template picked at its prompt, instead of always from the default or the one given with `-t`
+- `transmute new` without `-y` uses the defaults when nothing can answer its questions, such as in a script, instead of stopping with a Java stack trace
 
 ### Changed
 
