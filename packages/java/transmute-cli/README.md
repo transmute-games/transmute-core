@@ -117,8 +117,7 @@ Minimal game with simple rendering. Good starting point for any game type.
 
 - Player class with jump mechanics
 - Platform class for level geometry
-- Basic gravity implementation
-- Collision detection stubs
+- Gravity and collisions with the platforms, from the engine's `Body2D`
 
 ### rpg
 
@@ -126,9 +125,9 @@ Top-down RPG with tile-based maps.
 
 **Includes:**
 
-- Entity base class for characters
-- TileMap class for level design
-- Grid-based movement system stubs
+- Player class that walks with WASD or the arrow keys and stops at walls
+- Tile map with walls, from `gamespec.properties` and the engine's `World`
+- Camera that follows the player
 
 ## Project Structure
 
@@ -229,7 +228,8 @@ cd super-jump
 ```bash
 transmute new quest -t rpg
 cd quest
-# Implement RPG logic using Entity and TileMap classes
+# Edit the map in src/main/resources/gamespec.properties
+# Edit the player in src/main/java/com/example/quest/Player.java
 ./gradlew run
 ```
 
