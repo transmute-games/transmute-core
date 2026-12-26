@@ -60,6 +60,11 @@ public class AssetManager implements IAssetManager
     private final Queue<Asset> loadQueue = new ArrayDeque<>();
 
     /**
+     * Assets of a game that has quit inside its own update or render, which may still look them up by name
+     */
+    private final Map<String, Asset> leaving = new HashMap<>();
+
+    /**
      * Global instance for backward compatibility with Asset constructor auto-registration.
      * @deprecated Use dependency injection instead of static access.
      */
@@ -239,7 +244,7 @@ public class AssetManager implements IAssetManager
     @Override
     public synchronized Clip getAudio(String name)
     {
-        Asset asset = registrar.get(createKey(Audio.TYPE, name));
+        Asset asset = find(Audio.TYPE, name);
         return asset == null ? null : (Clip) asset.getData();
     }
 
@@ -252,7 +257,7 @@ public class AssetManager implements IAssetManager
     @Override
     public synchronized Bitmap getImage(String name)
     {
-        Asset asset = registrar.get(createKey(Image.TYPE, name));
+        Asset asset = find(Image.TYPE, name);
         // Image assets hold a BufferedImage; callers get the engine's Bitmap view of it.
         return asset == null ? null : new Bitmap((BufferedImage) asset.getData());
     }
@@ -266,7 +271,7 @@ public class AssetManager implements IAssetManager
     @Override
     public synchronized Spritesheet getFont(String name)
     {
-        Asset asset = registrar.get(createKey(Font.TYPE, name));
+        Asset asset = find(Font.TYPE, name);
         return asset == null ? null : (Spritesheet) asset.getData();
     }
 
@@ -276,7 +281,16 @@ public class AssetManager implements IAssetManager
     @Override
     public synchronized Font getDefaultFont()
     {
-        return (Font) registrar.get(createKey(Font.TYPE, "$default"));
+        return (Font) find(Font.TYPE, "$default");
+    }
+
+    private Asset find(String type, String name)
+    {
+        String key = createKey(type, name);
+        Asset asset = registrar.get(key);
+        Asset left = leaving.get(key);
+        // Another game may have registered its own asset by that name meanwhile and not have loaded it yet.
+        return left != null && (asset == null || !asset.isLoaded()) ? left : asset;
     }
 
     /**
@@ -288,5 +302,27 @@ public class AssetManager implements IAssetManager
     {
         registrar.clear();
         loadQueue.clear();
+        leaving.clear();
+    }
+
+    /**
+     * Cleans up like {@link #cleanUp()}, but the assets can still be looked up by name until the returned task runs.
+     * For a game that quits inside its own update or render, which may go on to use them.
+     *
+     * @return Lets go of those assets
+     */
+    public synchronized Runnable cleanUpAfterFrame()
+    {
+        // Out of the registrar at once, because the same update or render may start another game. Its assets register
+        // here too: one with a name that is still taken would be skipped, and a later cleanUp() would remove the rest.
+        leaving.putAll(registrar);
+        registrar.clear();
+        loadQueue.clear();
+        return this::letGo;
+    }
+
+    private synchronized void letGo()
+    {
+        leaving.clear();
     }
 }
