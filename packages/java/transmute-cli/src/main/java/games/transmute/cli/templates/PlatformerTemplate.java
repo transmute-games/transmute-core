@@ -67,10 +67,7 @@ public class PlatformerTemplate implements ProjectTemplate {
             
             public class Game extends TransmuteCore {
             
-                public static final int SCREEN_W = %s;
-                public static final int SCREEN_H = %s;
                 public static final int CLEAR = Color.toPixelInt(40, 60, 80, 255);
-                public static final int GROUND_Y = SCREEN_H - 20;
             
                 private Player player;
                 private List<Platform> platforms;
@@ -85,11 +82,12 @@ public class PlatformerTemplate implements ProjectTemplate {
                     AssetPack.create(getManager().getAssetManager())
                         .font(AssetPack.DEFAULT_FONT_RESOURCE)
                         .ensureDefaultFont();
-                    player = new Player(10, GROUND_Y - 170);
+                    int groundY = getConfig().getHeight() - 20;
+                    player = new Player(10, groundY - 170);
                     platforms = new ArrayList<>();
-                    platforms.add(new Platform(0, GROUND_Y, SCREEN_W, 20));
-                    platforms.add(new Platform(80, GROUND_Y - 40, 80, 20));
-                    platforms.add(new Platform(200, GROUND_Y - 80, 80, 20));
+                    platforms.add(new Platform(0, groundY, getConfig().getWidth(), 20));
+                    platforms.add(new Platform(80, groundY - 40, 80, 20));
+                    platforms.add(new Platform(200, groundY - 80, 80, 20));
                 }
             
                 @Override
@@ -115,11 +113,12 @@ public class PlatformerTemplate implements ProjectTemplate {
                 public static void main(String[] args) {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
                     boolean headless = args.length > 0 && "--headless".equals(args[0]);
+                    GameConfig manifest = spec.toGameConfig();
                     GameConfig config = new GameConfig.Builder()
-                        .title(spec.getTitle())
-                        .version("%s")
-                        .size(SCREEN_W, SCREEN_H)
-                        .scale(%s)
+                        .title(manifest.getTitle())
+                        .version(manifest.getVersion())
+                        .size(manifest.getWidth(), manifest.getHeight())
+                        .scale(manifest.getScale())
                         .headless(headless)
                         .showStartScreen(false)
                         .build();
@@ -135,13 +134,7 @@ public class PlatformerTemplate implements ProjectTemplate {
                     new Game(config).start();
                 }
             }
-            """.formatted(
-                vars.get("PACKAGE_NAME"),
-                vars.get("SCREEN_WIDTH"),
-                vars.get("SCREEN_HEIGHT"),
-                vars.get("GAME_VERSION"),
-                vars.get("SCREEN_SCALE")
-            );
+            """.formatted(vars.get("PACKAGE_NAME"));
     }
     
     private String generatePlayerClass(Map<String, String> vars) {
