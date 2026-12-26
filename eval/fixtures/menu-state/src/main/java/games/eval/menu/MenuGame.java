@@ -17,7 +17,6 @@ import java.awt.event.KeyEvent;
 
 public class MenuGame extends TransmuteCore
 {
-    public static final int CLEAR = Color.toPixelInt(10, 20, 30, 255);
     public static final int PLAY_CLEAR = Color.toPixelInt(20, 40, 60, 255);
 
     private final GameSpec spec;
@@ -40,7 +39,7 @@ public class MenuGame extends TransmuteCore
         String initial = spec.getInitialState();
         if ("menu".equals(initial))
         {
-            states.push(new MenuState(states));
+            states.push(new MenuState(states, spec.getClearColor()));
         }
         else
         {
@@ -93,7 +92,7 @@ public class MenuGame extends TransmuteCore
             try (GameHarness harness = GameHarness.of(() -> new MenuGame(config, spec)))
             {
                 harness.step(1);
-                FrameAssert.assertPixel(harness.renderer(), 0, 0, CLEAR);
+                FrameAssert.assertPixel(harness.renderer(), 0, 0, spec.getClearColor());
                 System.out.println("menu headless ok state="
                     + ((MenuGame) harness.game()).states().peek().getName());
             }
@@ -104,9 +103,12 @@ public class MenuGame extends TransmuteCore
 
     static final class MenuState extends State
     {
-        MenuState(StateManager sm)
+        private final int clearColor;
+
+        MenuState(StateManager sm, int clearColor)
         {
             super("menu", sm);
+            this.clearColor = clearColor;
         }
 
         @Override
@@ -128,7 +130,7 @@ public class MenuGame extends TransmuteCore
         public void render(Manager manager, IRenderer renderer)
         {
             Context ctx = (Context) renderer;
-            ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), CLEAR);
+            ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), clearColor);
             ctx.renderText("ENTER PLAY", 80, 80, Color.toPixelInt(255, 255, 255, 255));
         }
     }

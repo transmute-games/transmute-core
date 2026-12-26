@@ -2,6 +2,7 @@ package games.eval.collect;
 
 import TransmuteCore.assets.types.AudioPlayer;
 import TransmuteCore.core.GameSpec;
+import TransmuteCore.graphics.Color;
 import TransmuteCore.graphics.Context;
 import TransmuteCore.input.SimulatedInput;
 import TransmuteCore.util.verify.AudioProbe;
@@ -13,6 +14,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,7 +54,7 @@ public class CollectEvalTest
             assertTrue(game.getPlayer().getX() >= CollectGame.TILE * 5);
             probe.assertPlayed("pickup");
             // Interior clear (border tiles are solid-colored at the edges)
-            FrameAssert.assertPixel(harness.renderer(), CollectGame.TILE + 1, CollectGame.TILE + 1, CollectGame.CLEAR);
+            FrameAssert.assertPixel(harness.renderer(), CollectGame.TILE + 1, CollectGame.TILE + 1, spec.getClearColor());
         }
     }
 
@@ -73,5 +75,35 @@ public class CollectEvalTest
             assertEquals(200, screen.getHeight());
             assertEquals(3, harness.game().getConfig().getScale());
         }
+    }
+
+    /**
+     * The bug: with another background in gamespec.properties, the game drew it but failed its own headless check,
+     * which compared the screen with a color of its own.
+     */
+    @Test
+    public void takesItsBackgroundFromTheManifest() throws Exception
+    {
+        String manifest = Files.readString(Path.of("src/main/resources/gamespec.properties"))
+            .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
+            .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
+            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200");
+        Path edited = Files.writeString(temp.getRoot().toPath().resolve("gamespec.properties"), manifest);
+        GameSpec spec = GameSpec.loadFile(edited);
+
+        try (GameHarness harness = GameHarness.of(() -> new CollectGame(CollectGame.config(spec, true), spec)))
+        {
+            harness.step(1);
+            FrameAssert.assertPixel(harness.renderer(), CollectGame.TILE + 1, CollectGame.TILE + 1,
+                Color.toPixelInt(150, 90, 200, 255));
+        }
+
+        // main reads the manifest from the classpath, where the edited copy comes first.
+        Process headless = new ProcessBuilder(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-cp", temp.getRoot() + File.pathSeparator + System.getProperty("java.class.path"),
+            CollectGame.class.getName(), "--headless").redirectErrorStream(true).start();
+        String output = new String(headless.getInputStream().readAllBytes());
+        assertEquals(output, 0, headless.waitFor());
     }
 }
