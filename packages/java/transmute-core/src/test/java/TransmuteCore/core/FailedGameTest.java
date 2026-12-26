@@ -25,7 +25,8 @@ import static org.junit.Assert.assertTrue;
  * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
  * player closes the window, or whose onShutdown() throws while it quits with shutdown(), does so in any case. A game
  * that quits with shutdown() ends without an exception from an update() or render() that was still running, and saves
- * first. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits it.
+ * first. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits it,
+ * but only after an onShutdown() that is still saving.
  * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
  * without a display, so a game here reports its closing window to the engine itself.
  */
@@ -181,6 +182,35 @@ public class FailedGameTest
     }
 
     @Test
+    public void aGameWhoseWindowClosesWhileItSavesFinishesTheSave() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save");
+    }
+
+    @Test
+    public void aGameWhoseWindowClosesWhileItSavesAfterAFailedUpdateFinishesTheSave() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "update,window-closes-in-save");
+        assertTrue(log, log.contains(SAVED));
+    }
+
+    @Test
+    public void aSaveThatFailsAfterTheWindowClosesEndsTheGame() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "quit,window-closes-in-save,onShutdown");
+        assertTrue(log, log.contains("failed in onShutdown"));
+    }
+
+    /** The second click must not end the program with exit code 0 either, as if closing it had not failed. */
+    @Test
+    public void aGameWhoseWindowIsClosedTwiceWhileItSavesIsToldOnce() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "quit,window-closes-in-save,window-closes-again,onWindowClosing");
+        assertTrue(log, log.contains(SAVED));
+        assertEquals(log, 1, log.lines().filter(line -> line.contains("Exception in onWindowClosing()")).count());
+    }
+
+    @Test
     public void aGameWhoseShutdownHookQuitsItSavesAndEndsWhenItsWindowCloses() throws Exception
     {
         assertQuitsWithoutException("shutdown-hook,window-closes");
@@ -267,6 +297,7 @@ public class FailedGameTest
         private final GameSpec spec;
         private final CompletableFuture<Thread> inFrame = new CompletableFuture<>();
         private final CompletableFuture<Void> quitting = new CompletableFuture<>();
+        private final CompletableFuture<Void> clicked = new CompletableFuture<>();
         private StringBuilder scene = new StringBuilder("village");
         private long exitedAt;
         private int updates;
@@ -276,7 +307,8 @@ public class FailedGameTest
         {
             super(config);
             this.spec = spec;
-            if (!Collections.disjoint(failures, List.of("window", "window-closes", "window-closes-too")))
+            if (!Collections.disjoint(failures, List.of("window", "window-closes", "window-closes-too",
+                "window-closes-in-save")))
             {
                 gameWindow = new StandInWindow();
             }
@@ -316,6 +348,17 @@ public class FailedGameTest
                 new Thread(game::shutdown).start();
                 game.waitUntilStopped();
                 game.clickClose();
+                return;
+            }
+            if (failures.contains("window-closes-in-save"))
+            {
+                game.quitting.join();
+                game.clickClose();
+                if (failures.contains("window-closes-again"))
+                {
+                    game.clickClose();
+                }
+                game.clicked.complete(null);
                 return;
             }
             if (failures.contains("window-closes"))
@@ -412,7 +455,7 @@ public class FailedGameTest
                 quitting.join();
                 failIn("last-frame");
             }
-            if (!Collections.disjoint(failures, List.of("onWindowClosing", "window-closes")))
+            if (!failures.contains("quit") && !Collections.disjoint(failures, List.of("onWindowClosing", "window-closes")))
             {
                 inFrame.complete(Thread.currentThread());
                 return;
@@ -458,8 +501,14 @@ public class FailedGameTest
         @Override
         public void onShutdown()
         {
-            failIn("onShutdown");
             quitting.complete(null);
+            if (failures.contains("window-closes-in-save"))
+            {
+                clicked.join();
+                // As a dialog does. The window's thread comes to this only after the clicks, if they let it go on.
+                runOnWindowThread(() -> { });
+            }
+            failIn("onShutdown");
             if (failures.contains("last-frame"))
             {
                 waitFor(inFrame.join());
@@ -535,14 +584,25 @@ public class FailedGameTest
                 closed.complete(null);
                 return;
             }
-            try
-            {
-                EventQueue.invokeAndWait(() -> closed.complete(null));
-            }
-            catch (InterruptedException | InvocationTargetException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            runOnWindowThread(() -> closed.complete(null));
+        }
+
+        @Override
+        boolean endsProgram()
+        {
+            return true;
+        }
+    }
+
+    private static void runOnWindowThread(Runnable task)
+    {
+        try
+        {
+            EventQueue.invokeAndWait(task);
+        }
+        catch (InterruptedException | InvocationTargetException e)
+        {
+            throw new IllegalStateException(e);
         }
     }
 

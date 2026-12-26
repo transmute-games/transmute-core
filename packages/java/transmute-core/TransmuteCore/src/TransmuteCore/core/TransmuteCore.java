@@ -13,10 +13,12 @@ import TransmuteCore.util.Logger;
 import TransmuteCore.util.Util;
 import TransmuteCore.assets.AssetManager;
 
+import java.awt.EventQueue;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-
-import javax.swing.JFrame;
 
 /**
  * {@code TransmuteCore} is the main game engine class.
@@ -67,11 +69,13 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private final Object managerLock = new Object(); //Lock for thread-safe Manager initialization
     
     // Not private: the tests have no window, so they report its events here.
-    final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endFailedClosing);
+    final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endClosing);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
     private boolean waitingForFrame; //Whether shutdown() waits for an update or render, guarded by this object's lock
     private volatile boolean shutdownFailed; //Whether onShutdown() threw after shutdown()
+    private volatile Thread quittingThread; //The thread that quits the game, null until one does
+    private final CompletableFuture<Void> saved = new CompletableFuture<>(); //Done when onShutdown() ends normally in shutdown()
 
     /**
      * Creates the game engine instance with a GameConfig.
@@ -258,7 +262,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * <p>
      * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
      * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window. Called on
-     * another thread than the event dispatch thread, this may return just before the window is gone.
+     * another thread than the event dispatch thread, this may return just before the window is gone. If the player
+     * closes the window meanwhile, the program ends as soon as {@link #onShutdown()} has returned.
      * <p>
      * If {@link #onShutdown()} throws, the engine logs why, passes the exception to the thread's uncaught exception
      * handler and ends the program with exit code 1, which closes the window. This does not return then, unless the
@@ -283,7 +288,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private synchronized Throwable quit()
     {
-        if (!gameLoop.stopIfRunning())
+        if (!beginQuitting())
         {
             // The caller may end the program next, so this returns only after the call that quits the game has
             // called onShutdown(). The frame that call waits for must not wait for it in turn.
@@ -308,9 +313,20 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             shutdownFailed = true;
             return e;
         }
+        saved.complete(null);
         
         cleanUp();
         return null;
+    }
+
+    /**
+     * @return Whether this call stopped the game loop, so that the caller goes on to call {@link #onShutdown()}
+     */
+    private boolean beginQuitting()
+    {
+        if (!gameLoop.stopIfRunning()) return false;
+        quittingThread = Thread.currentThread();
+        return true;
     }
 
     /**
@@ -389,7 +405,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private void endFailedRun()
     {
         // The game may call shutdown() and then fail before that frame is over. It has ended normally.
-        if (!gameLoop.stopIfRunning()) return;
+        if (!beginQuitting()) return;
         try
         {
             onShutdown();
@@ -403,13 +419,30 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     }
 
     /**
-     * Ends the program after a failed {@link #onWindowClosing()}. The window would end it with exit code 0, as if
-     * the game had saved. A game that gave its window another close operation decides itself when it ends.
+     * Runs on the event dispatch thread. Once this returns, the window ends the program with exit code 0. A game that
+     * gave its window another close operation decides itself when it ends.
      */
-    private void endFailedClosing()
+    private void endClosing(boolean failed)
     {
-        if (gameWindow != null && gameWindow.getFrame().getDefaultCloseOperation() != JFrame.EXIT_ON_CLOSE) return;
-        System.exit(1);
+        if (gameWindow != null && !gameWindow.endsProgram()) return;
+        waitUntilSaved();
+        // With exit code 0 it would look as if the game had saved.
+        if (failed) System.exit(1);
+    }
+
+    /**
+     * Waits for the {@link #onShutdown()} of another thread that quits the game. After a failed one this never
+     * returns, because that thread goes on to end the program with exit code 1.
+     */
+    private void waitUntilSaved()
+    {
+        // On this very thread, onShutdown() cannot go on before this returns.
+        if (quittingThread == null || quittingThread == Thread.currentThread()) return;
+        // Handles the window's events meanwhile, because onShutdown() may need them, for example to show a dialog.
+        SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        // Queued, so that the loop cannot be told to end before it has begun.
+        saved.thenRun(() -> EventQueue.invokeLater(events::exit));
+        events.enter();
     }
 
     /**
