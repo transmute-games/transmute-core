@@ -258,31 +258,35 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
      * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window.
      * <p>
-     * If {@link #onShutdown()} throws, the engine logs why and ends the program with exit code 1, which closes the
-     * window. This does not return then, unless the program is already ending.
+     * If {@link #onShutdown()} throws, the engine logs why, passes the exception to the thread's uncaught exception
+     * handler and ends the program with exit code 1, which closes the window. This does not return then, unless the
+     * program is already ending.
      */
     public void shutdown()
     {
-        // Asked without the lock: System.exit() waits for the program's shutdown hooks, and one of them may call this
-        // while the thread that exits is in a synchronized method of the game.
-        if (!shutdownFailed)
+        Throwable failure = quit();
+        if (failure != null)
         {
-            quit();
+            // Not inside quit(), because a game's crash handler may wait for a thread that needs the lock.
+            GameLoop.reportUncaught(failure);
         }
         if (shutdownFailed && !isProgramEnding())
         {
-            System.exit(1);
+            endFailedShutdown();
         }
     }
 
-    private synchronized void quit()
+    /**
+     * @return What {@link #onShutdown()} threw, null if it ended normally or another call quit the game
+     */
+    private synchronized Throwable quit()
     {
         if (!gameLoop.stopIfRunning())
         {
             // The caller may end the program next, so this returns only after the call that quits the game has
             // called onShutdown(). The frame that call waits for must not wait for it in turn.
             waitWhile(() -> waitingForFrame && !gameLoop.isInFrame());
-            return;
+            return null;
         }
         
         // Limited, because update() or render() may itself wait for the thread that is quitting the game.
@@ -299,18 +303,16 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         catch (Throwable e)
         {
             Logger.error("Exception in onShutdown(): " + e);
-            // Before the report, because a game's crash handler may end the program itself, and a shutdown hook that
-            // calls shutdown() would then wait for the lock this thread holds.
             shutdownFailed = true;
-            GameLoop.reportUncaught(e);
-            return;
+            return e;
         }
         
         cleanUp();
+        return null;
     }
 
     /**
-     * A shutdown hook that calls {@code System.exit()} waits for itself, and the program never ends.
+     * A shutdown hook that waits for {@code System.exit()} waits for itself, and the program never ends.
      */
     private static boolean isProgramEnding()
     {
@@ -323,6 +325,27 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         catch (IllegalStateException e)
         {
             return true;
+        }
+    }
+
+    /**
+     * Another thread calls {@code System.exit()}, because a thread inside it keeps its locks, while {@code wait()} lets
+     * go of this object's. A shutdown hook may need that lock, and a synchronized method of the game that called
+     * {@link #shutdown()} still holds it.
+     */
+    private synchronized void endFailedShutdown()
+    {
+        new Thread(() -> System.exit(1)).start();
+        while (true)
+        {
+            try
+            {
+                wait();
+            }
+            catch (InterruptedException e)
+            {
+                // Returning could let the caller end the program first, with exit code 0.
+            }
         }
     }
 

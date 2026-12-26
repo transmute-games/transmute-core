@@ -118,6 +118,14 @@ public class FailedGameTest
         assertTrue(logOfGameEndingWith(1, "shutdown-hook,quit-locked,quit,onShutdown").contains("failed in onShutdown"));
     }
 
+    @Test
+    public void aSaveThatFailsWhileTheGameQuitsEndsAGameWhoseCrashReportNeedsItsLock() throws Exception
+    {
+        String log = logOfGameEndingWith(1, "quit,onShutdown,crash-report-needs-lock");
+        assertTrue(log, log.contains("failed in onShutdown"));
+        assertTrue(log, log.contains(REPORTED));
+    }
+
     /** The closing window would end the program with exit code 0, as if the game had saved. */
     @Test
     public void aSaveThatFailsWhileTwoThreadsQuitEndsTheGame() throws Exception
@@ -204,6 +212,7 @@ public class FailedGameTest
 
     private static final int UPDATED = 42;
     private static final String SAVED = "progress saved";
+    private static final String REPORTED = "crash reported";
     private static final String LATE = "quit a second late";
 
     private void assertQuitsWithoutException(String failure) throws Exception
@@ -266,9 +275,19 @@ public class FailedGameTest
                 .stopOnException(!failures.contains("go-on"))
                 .build();
             FailingGame game = new FailingGame(config, GameSpec.loadFile(Path.of(args[1])));
+            if (failures.contains("crash-report-needs-lock"))
+            {
+                Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
+                {
+                    Thread report = new Thread(game::pause);
+                    report.start();
+                    waitFor(report);
+                    System.out.println(REPORTED);
+                });
+            }
             if (failures.contains("shutdown-hook"))
             {
-                Runtime.getRuntime().addShutdownHook(new Thread(game::shutdown));
+                Runtime.getRuntime().addShutdownHook(new Thread(game::quitLocked));
             }
             game.start();
             if (failures.contains("window-closes-too"))

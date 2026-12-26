@@ -90,7 +90,8 @@ public interface LifecycleCallbacks
      * updated. It does not run when the game fails to start.
      * <p>
      * If this throws, the engine logs why and ends the program with exit code 1, which closes the window, also
-     * with {@code stopOnException(false)}. {@code shutdown()} does not pass the exception on, so a game that
+     * with {@code stopOnException(false)}. A program that is already ending, or that the game's uncaught exception
+     * handler ends, keeps its own exit code. {@code shutdown()} does not pass the exception on, so a game that
      * handles a failed save itself catches it here.
      */
     default void onShutdown()
