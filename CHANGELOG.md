@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `transmute new` without `-y` uses the defaults when nothing can answer its questions, such as in a script, instead of stopping with a Java stack trace
 - Platformer and RPG games made with `transmute new` use the screen width typed at its prompt, instead of always 320x240, and the size it shows is the size of the game
 - Changing `width`, `height` or `scale` in a new game's `gamespec.properties` changes the size of that game, instead of having no effect
+- Changing `width`, `height` or `scale` in the `gamespec.properties` of a Java example, or of a game copied from one, changes its size, instead of having no effect
 
 ### Changed
 

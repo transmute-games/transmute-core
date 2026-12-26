@@ -2,6 +2,7 @@ package games.example.platformer;
 
 import TransmuteCore.assets.AssetPack;
 import TransmuteCore.core.GameConfig;
+import TransmuteCore.core.GameSpec;
 import TransmuteCore.core.Manager;
 import TransmuteCore.core.TransmuteCore;
 import TransmuteCore.core.interfaces.services.IRenderer;
@@ -20,10 +21,8 @@ import java.util.List;
  */
 public class PlatformerGame extends TransmuteCore
 {
-    public static final int SCREEN_W = 320;
-    public static final int SCREEN_H = 240;
     public static final int CLEAR = Color.toPixelInt(40, 60, 80, 255);
-    public static final int GROUND_Y = 220;
+    public static final int GROUND_HEIGHT = 20;
 
     private Player player;
     private List<Platform> platforms;
@@ -41,12 +40,13 @@ public class PlatformerGame extends TransmuteCore
             .font(AssetPack.DEFAULT_FONT_RESOURCE)
             .ensureDefaultFont();
 
-        player = new Player(10, 50);
+        int groundY = getConfig().getHeight() - GROUND_HEIGHT;
+        player = new Player(10, groundY - 170);
         platforms = new ArrayList<>();
-        platforms.add(new Platform(0, GROUND_Y, SCREEN_W, 20));
-        platforms.add(new Platform(80, 180, 80, 20));
-        platforms.add(new Platform(200, 140, 80, 20));
-        platforms.add(new Platform(50, 100, 60, 20));
+        platforms.add(new Platform(0, groundY, getConfig().getWidth(), GROUND_HEIGHT));
+        platforms.add(new Platform(80, groundY - 40, 80, 20));
+        platforms.add(new Platform(200, groundY - 80, 80, 20));
+        platforms.add(new Platform(50, groundY - 120, 60, 20));
     }
 
     @Override
@@ -78,14 +78,20 @@ public class PlatformerGame extends TransmuteCore
         return Collections.unmodifiableList(platforms);
     }
 
-    public static GameConfig headlessConfig()
+    public static GameSpec loadSpec()
     {
+        return GameSpec.loadClasspath("gamespec.properties");
+    }
+
+    public static GameConfig config(GameSpec spec, boolean headless)
+    {
+        GameConfig manifest = spec.toGameConfig();
         return new GameConfig.Builder()
-            .title("Platformer Example")
-            .version("1.0.0")
-            .size(SCREEN_W, SCREEN_H)
-            .scale(1)
-            .headless(true)
+            .title(manifest.getTitle())
+            .version(manifest.getVersion())
+            .size(manifest.getWidth(), manifest.getHeight())
+            .scale(manifest.getScale())
+            .headless(headless)
             .showStartScreen(false)
             .build();
     }
@@ -93,14 +99,7 @@ public class PlatformerGame extends TransmuteCore
     public static void main(String[] args)
     {
         boolean headless = args.length > 0 && "--headless".equals(args[0]);
-        GameConfig config = new GameConfig.Builder()
-            .title("Platformer Example")
-            .version("1.0.0")
-            .size(SCREEN_W, SCREEN_H)
-            .scale(2)
-            .headless(headless)
-            .showStartScreen(false)
-            .build();
+        GameConfig config = config(loadSpec(), headless);
 
         if (headless)
         {
