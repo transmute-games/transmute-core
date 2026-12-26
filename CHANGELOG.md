@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Java game whose `init()` throws logs why, closes its window and ends with exit code 1, instead of leaving a blank window open. A game with `stopOnException(false)` still goes on after an exception
 - Changing `clear.r`, `clear.g` or `clear.b` in the `gamespec.properties` of the Java platformer example, or of a game copied from it, changes its background, instead of having no effect
 - A Java game that calls `pause()` and `resume()` from its window focus hooks, as the example in `WindowEventCallbacks` does, starts without an exception in its terminal. Both focus hooks now wait until `init()` is done
+- A Java game whose `onEngineStart()`, `update()` or `render()` throws logs why, closes its window and ends with exit code 1, instead of leaving a frozen window open. The code that creates the game can still catch an exception from `onEngineStart()`. After a failed `update()` or `render()` it calls `onShutdown()` first, so the game can save. A game with `stopOnException(false)` still goes on after an exception, now also after one in `onEngineStart()`
 
 ### Changed
 

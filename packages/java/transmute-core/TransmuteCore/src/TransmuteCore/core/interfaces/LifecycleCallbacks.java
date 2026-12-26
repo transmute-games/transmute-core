@@ -85,7 +85,9 @@ public interface LifecycleCallbacks
      * This is the last chance to save data, close connections, or perform
      * other cleanup before the engine shuts down.
      * <p>
-     * This runs on the main thread after the game loop has stopped.
+     * This runs on the thread that calls {@code shutdown()}. It also runs, on the game thread, when an
+     * exception in {@code update()} or {@code render()} ends the game, so the game's state may be only partly
+     * updated. It does not run when the game fails to start.
      */
     default void onShutdown()
     {
