@@ -87,7 +87,9 @@ public class CollectEvalTest
         String manifest = Files.readString(Path.of("src/main/resources/gamespec.properties"))
             .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
             .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
-            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200");
+            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200")
+            // Of a repeated key, the last line counts, so this holds whether or not the manifest sets it.
+            + "\nclear.a=255\n";
         Path edited = Files.writeString(temp.getRoot().toPath().resolve("gamespec.properties"), manifest);
         GameSpec spec = GameSpec.loadFile(edited);
 

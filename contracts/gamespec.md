@@ -43,6 +43,8 @@ ports MUST parse these keys the same way. Java remains the reference for edge ca
 
 ## Semantics
 
+- `clear.a` below 255 makes the background see-through. Java shows it over black: `GameSpec.getClearColor()` returns that
+  blend, which is always solid. The other ports hold and draw the four values as written.
 - Tile `(tx,ty)` maps to pixel `(tx * tile, ty * tile)`.
 - Triggers fire `onEnter` once per entry until the actor exits.
 - Ports may omit real audio hardware; they MUST still record play intents for verify.

@@ -55,7 +55,8 @@ public final class GameSpec
         this.height = b.height;
         this.scale = b.scale;
         this.headless = b.headless;
-        this.clearColor = b.clearColor;
+        // Blended here, not where it is drawn: a game draws this color and its checks compare the screen with it.
+        this.clearColor = Color.blend(b.clearColor, Color.BLACK);
         this.raw = b.raw;
     }
 
@@ -266,6 +267,12 @@ public final class GameSpec
         return title;
     }
 
+    /**
+     * The background as a game shows it. A see-through one, with {@code clear.a} below 255, is blended over black, so
+     * this color is always solid and drawing it covers the last frame. {@link #getRaw()} has the values as written.
+     *
+     * @return The color as a 32-bit ARGB integer.
+     */
     public int getClearColor()
     {
         return clearColor;

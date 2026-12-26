@@ -36,6 +36,8 @@ GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
 spec.loadAssets(manager.getAssetManager());
 ```
 
+`getClearColor()` returns the background as the game shows it. With `clear.a` below 255, that is the color blended over black.
+
 `GameSpec` lives in `TransmuteCore.core`. Missing or malformed resources should be corrected at their source; do not swallow loading errors.
 
 ## Asset flow
