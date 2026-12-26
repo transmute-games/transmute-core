@@ -1,6 +1,15 @@
 package TransmuteCore.core;
 
+import TransmuteCore.graphics.Context;
+import TransmuteCore.util.verify.FrameAssert;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -9,6 +18,9 @@ import static org.junit.Assert.assertTrue;
 
 public class GameSpecTest
 {
+    @Rule
+    public final TemporaryFolder temp = new TemporaryFolder();
+
     @Test
     public void parsesClasspathManifest()
     {
@@ -40,5 +52,27 @@ public class GameSpecTest
         var coin = world.findTrigger("coin");
         assertNotNull(coin);
         assertEquals(64, coin.getX());
+    }
+
+    /**
+     * The bug: with clear.a below 255 a game showed its background blended over black, but failed its own checks,
+     * which compared the screen with the color before blending.
+     */
+    @Test
+    public void seeThroughBackgroundIsTheColorTheScreenShows() throws IOException
+    {
+        String manifest = Files.readString(Path.of("src/test/resources/gamespec-world-fixture.properties"));
+        for (var shown : Map.of("128", 0xFF321E64, "0", 0xFF000000).entrySet())
+        {
+            GameSpec spec = GameSpec.loadFile(Files.writeString(temp.newFile().toPath(),
+                manifest + "\nclear.r=100\nclear.g=60\nclear.b=200\nclear.a=" + shown.getKey() + "\n"));
+            Context screen = new Context(128, 96);
+            screen.clear();
+            spec.createWorld().render(null, screen);
+
+            // Tile 1,1 is inside the border and holds nothing.
+            FrameAssert.assertPixel(screen, 16, 16, shown.getValue());
+            FrameAssert.assertPixel(screen, 16, 16, spec.getClearColor());
+        }
     }
 }

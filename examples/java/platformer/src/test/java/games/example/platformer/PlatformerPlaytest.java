@@ -128,7 +128,9 @@ public class PlatformerPlaytest
         String manifest = Files.readString(Path.of("src/main/resources/gamespec.properties"))
             .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
             .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
-            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200");
+            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200")
+            // Of a repeated key, the last line counts, so this holds whether or not the manifest sets it.
+            + "\nclear.a=255\n";
         GameSpec spec = GameSpec.loadFile(Files.writeString(temp.newFile().toPath(), manifest));
 
         try (GameHarness harness = GameHarness.of(() -> headlessGame(spec)))
