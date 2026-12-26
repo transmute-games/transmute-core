@@ -59,7 +59,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
 
     private GameConfig gameConfig; //The game configuration
     private GameContext gameContext; //The game context with services
-    private GameWindow gameWindow; //The game window handler
+    // Not private: the tests have no screen to open a window on, so they put a stand-in here.
+    GameWindow gameWindow; //The game window handler
     private Context ctx; //Game render 'canvas'
     private Input input; //The game input handler
     protected volatile Manager manager; //handler for all game object's (backward compatibility, lazy-loaded)
@@ -256,7 +257,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * This method is thread-safe.
      * <p>
      * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
-     * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window.
+     * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window. Called on
+     * another thread than the event dispatch thread, this may return just before the window is gone.
      * <p>
      * If {@link #onShutdown()} throws, the engine logs why, passes the exception to the thread's uncaught exception
      * handler and ends the program with exit code 1, which closes the window. This does not return then, unless the
