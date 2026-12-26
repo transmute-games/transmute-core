@@ -19,19 +19,23 @@ public class RPGTemplate implements ProjectTemplate {
         String packagePath = config.getPackagePath();
         Path javaPath = projectPath.resolve("src/main/java").resolve(packagePath);
         
+        // The level's 16 pixel tiles cover the screen, which would otherwise show empty space outside the walls.
+        int cols = Math.max(40, (config.getScreenWidth() + 15) / 16);
+        int rows = Math.max(20, (config.getScreenHeight() + 15) / 16);
+        
         writeCommonFiles(projectPath, vars);
         writeFile(projectPath.resolve("src/main/resources/gamespec.properties"), """
             title=%s
             version=%s
-            width=320
-            height=240
+            width=%s
+            height=%s
             scale=%s
             clear.r=20
             clear.g=20
             clear.b=30
             font=fonts/font.png
-            world.cols=40
-            world.rows=20
+            world.cols=%s
+            world.rows=%s
             world.tile=16
             world.border=true
             world.solid=5,7;6,7;10,3
@@ -40,7 +44,15 @@ public class RPGTemplate implements ProjectTemplate {
             trigger.coin=6,2
             trigger.coin.audio=pickup
             state.initial=play
-            """.formatted(vars.get("GAME_TITLE"), vars.get("GAME_VERSION"), vars.get("SCREEN_SCALE")));
+            """.formatted(
+                vars.get("GAME_TITLE"),
+                vars.get("GAME_VERSION"),
+                vars.get("SCREEN_WIDTH"),
+                vars.get("SCREEN_HEIGHT"),
+                vars.get("SCREEN_SCALE"),
+                cols,
+                rows
+            ));
         writeFile(javaPath.resolve("Game.java"), generateGameClass(vars));
         writeFile(javaPath.resolve("Player.java"), generatePlayerClass(vars));
     }
@@ -70,8 +82,8 @@ public class RPGTemplate implements ProjectTemplate {
             public class Game extends TransmuteCore {
             
                 public static final int TILE = 16;
-                public static final int VIEW_W = 320;
-                public static final int VIEW_H = 240;
+                public static final int VIEW_W = %s;
+                public static final int VIEW_H = %s;
                 public static final int CLEAR = Color.toPixelInt(20, 20, 30, 255);
             
                 private final GameSpec spec;
@@ -148,6 +160,8 @@ public class RPGTemplate implements ProjectTemplate {
             }
             """.formatted(
                 vars.get("PACKAGE_NAME"),
+                vars.get("SCREEN_WIDTH"),
+                vars.get("SCREEN_HEIGHT"),
                 vars.get("GAME_VERSION"),
                 vars.get("SCREEN_SCALE")
             );

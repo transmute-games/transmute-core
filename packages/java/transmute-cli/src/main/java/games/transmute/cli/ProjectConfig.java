@@ -19,7 +19,8 @@ public class ProjectConfig {
         this.template = builder.template;
         this.gameTitle = builder.gameTitle;
         this.gameVersion = builder.gameVersion;
-        this.screenWidth = builder.screenWidth;
+        this.screenWidth = builder.screenWidth != null
+            ? builder.screenWidth : defaultScreenWidth(builder.template);
         this.screenScale = builder.screenScale;
         this.packageName = builder.packageName;
         this.transmuteVersion = builder.transmuteVersion;
@@ -64,7 +65,7 @@ public class ProjectConfig {
         private String template = DEFAULT_TEMPLATE;
         private String gameTitle = DEFAULT_GAME_TITLE;
         private String gameVersion = DEFAULT_GAME_VERSION;
-        private int screenWidth = DEFAULT_SCREEN_WIDTH;
+        private Integer screenWidth;
         private int screenScale = DEFAULT_SCREEN_SCALE;
         private String packageName = DEFAULT_PACKAGE_NAME;
         private String transmuteVersion = ENGINE_VERSION;

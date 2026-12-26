@@ -78,6 +78,27 @@ public class NewGameTest {
         assertTrue(output, Files.exists(games.resolve("answered/src/main/java/com/example/answered/Platform.java")));
     }
 
+    /** The bug: platformer and rpg games were 320x240, whatever width was typed and whatever size the CLI showed. */
+    @Test
+    public void newGameUsesTheScreenSizeTheCliShows() throws Exception {
+        for (String template : CliConstants.AVAILABLE_TEMPLATES) {
+            Path games = temp.newFolder(template).toPath();
+            // An empty width presses Enter, as the empty lines do at the CLI's other questions. No game starts at 0.
+            for (String width : new String[] {"", "0", "800"}) {
+                String game = "game" + width;
+                String shown = run(games, "sh", "-ec",
+                    "printf '%s\\n' \"$2\" '' '' \"$3\" '' '' | \"$JAVA_HOME/bin/java\" -jar \"$0\" new \"$1\"",
+                    CLI_JAR.toString(), game, template, width);
+
+                String size = sizeAfter("Screen: ", shown);
+                assertEquals(template, size, sizeAfter("Drawing at ", runReportingItsSize(games.resolve(game))));
+                if (width.equals("800")) {
+                    assertEquals(template, "800x600", size);
+                }
+            }
+        }
+    }
+
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {
@@ -109,6 +130,41 @@ public class NewGameTest {
         run(repository, "sh", "-ec", script);
 
         assertTrue(script, Files.exists(repository.resolve("my-game/build.gradle")));
+    }
+
+    /**
+     * Runs the game's own main method on the engine it carries. Only the harness is replaced: the game's screen is
+     * out of reach from outside main, and the harness is the one engine class that main hands the finished game to.
+     */
+    private String runReportingItsSize(Path game) throws IOException, InterruptedException {
+        Path harness = Files.writeString(temp.newFolder().toPath().resolve("GameHarness.java"), """
+            package TransmuteCore.util.verify;
+
+            public abstract class GameHarness implements AutoCloseable {
+                public static GameHarness of(java.util.function.Supplier<? extends TransmuteCore.core.TransmuteCore> game) {
+                    var screen = game.get().getPixelContext();
+                    System.out.println("Drawing at " + screen.getWidth() + "x" + screen.getHeight());
+                    System.exit(0);
+                    return null;
+                }
+                public abstract GameHarness step(int frames);
+                public abstract TransmuteCore.core.interfaces.services.IRenderer renderer();
+                public abstract TransmuteCore.core.TransmuteCore game();
+                public abstract void close();
+            }
+            """);
+        return run(game, "sh", "-ec", """
+            engine=$(find libs -name '*.jar')
+            "$JAVA_HOME/bin/javac" -d classes -cp "$engine" "$0" $(find src/main/java -name '*.java')
+            main=$(cd classes && find com -name Game.class)
+            "$JAVA_HOME/bin/java" -cp "classes:src/main/resources:$engine" "${main%.class}" --headless
+            """, harness.toString());
+    }
+
+    private static String sizeAfter(String label, String output) {
+        Matcher size = Pattern.compile(Pattern.quote(label) + "(\\d+x\\d+)").matcher(output);
+        assertTrue(output, size.find());
+        return size.group(1);
     }
 
     private static String readmeCommands(String heading) throws IOException {

@@ -23,15 +23,21 @@ public class PlatformerTemplate implements ProjectTemplate {
         writeFile(projectPath.resolve("src/main/resources/gamespec.properties"), """
             title=%s
             version=%s
-            width=320
-            height=240
+            width=%s
+            height=%s
             scale=%s
             clear.r=40
             clear.g=60
             clear.b=80
             font=fonts/font.png
             state.initial=play
-            """.formatted(vars.get("GAME_TITLE"), vars.get("GAME_VERSION"), vars.get("SCREEN_SCALE")));
+            """.formatted(
+                vars.get("GAME_TITLE"),
+                vars.get("GAME_VERSION"),
+                vars.get("SCREEN_WIDTH"),
+                vars.get("SCREEN_HEIGHT"),
+                vars.get("SCREEN_SCALE")
+            ));
         writeFile(javaPath.resolve("Game.java"), generateGameClass(vars));
         writeFile(javaPath.resolve("Player.java"), generatePlayerClass(vars));
         writeFile(javaPath.resolve("Platform.java"), generatePlatformClass(vars));
@@ -61,10 +67,10 @@ public class PlatformerTemplate implements ProjectTemplate {
             
             public class Game extends TransmuteCore {
             
-                public static final int SCREEN_W = 320;
-                public static final int SCREEN_H = 240;
+                public static final int SCREEN_W = %s;
+                public static final int SCREEN_H = %s;
                 public static final int CLEAR = Color.toPixelInt(40, 60, 80, 255);
-                public static final int GROUND_Y = 220;
+                public static final int GROUND_Y = SCREEN_H - 20;
             
                 private Player player;
                 private List<Platform> platforms;
@@ -79,11 +85,11 @@ public class PlatformerTemplate implements ProjectTemplate {
                     AssetPack.create(getManager().getAssetManager())
                         .font(AssetPack.DEFAULT_FONT_RESOURCE)
                         .ensureDefaultFont();
-                    player = new Player(10, 50);
+                    player = new Player(10, GROUND_Y - 170);
                     platforms = new ArrayList<>();
                     platforms.add(new Platform(0, GROUND_Y, SCREEN_W, 20));
-                    platforms.add(new Platform(80, 180, 80, 20));
-                    platforms.add(new Platform(200, 140, 80, 20));
+                    platforms.add(new Platform(80, GROUND_Y - 40, 80, 20));
+                    platforms.add(new Platform(200, GROUND_Y - 80, 80, 20));
                 }
             
                 @Override
@@ -131,6 +137,8 @@ public class PlatformerTemplate implements ProjectTemplate {
             }
             """.formatted(
                 vars.get("PACKAGE_NAME"),
+                vars.get("SCREEN_WIDTH"),
+                vars.get("SCREEN_HEIGHT"),
                 vars.get("GAME_VERSION"),
                 vars.get("SCREEN_SCALE")
             );

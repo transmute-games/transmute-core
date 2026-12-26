@@ -86,7 +86,7 @@ public class InteractivePrompt {
     }
     
     /**
-     * Prompt for an integer value with a default.
+     * Prompt for a whole number above zero. Any other answer means the default.
      */
     public int promptInt(String prompt, int defaultValue) {
         String input = ask(prompt + " [" + defaultValue + "]: ");
@@ -94,7 +94,8 @@ public class InteractivePrompt {
             return defaultValue;
         }
         try {
-            return Integer.parseInt(input);
+            int value = Integer.parseInt(input);
+            return value > 0 ? value : defaultValue;
         } catch (NumberFormatException e) {
             return defaultValue;
         }
@@ -114,7 +115,7 @@ public class InteractivePrompt {
         // Game configuration
         String title = promptString("\nGame Title", projectName);
         String version = promptString("Game Version", DEFAULT_GAME_VERSION);
-        int width = promptInt("Screen Width", DEFAULT_SCREEN_WIDTH);
+        int width = promptInt("Screen Width", defaultScreenWidth(template));
         int scale = promptInt("Screen Scale", DEFAULT_SCREEN_SCALE);
         
         // Package name
