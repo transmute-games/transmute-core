@@ -19,9 +19,10 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Stated intent: a game whose onEngineStart(), init(), update() or render() throws logs why and ends with a
- * failure code, unless its own exception handling says to go on. A game that quits with shutdown() ends without
- * an exception from a frame drawn after that. Each game is its own program, started the way a player starts it.
- * They have no window, because the engine's tests run without a display.
+ * failure code, unless its own exception handling says to go on. One whose onWindowClosing() throws while the
+ * player closes the window does so in any case. A game that quits with shutdown() ends without an exception from a
+ * frame drawn after that. Each game is its own program, started the way a player starts it. They have no window,
+ * because the engine's tests run without a display, so a game here reports its closing window to the engine itself.
  */
 public class FailedGameTest
 {
@@ -83,6 +84,18 @@ public class FailedGameTest
         String log = logOfGameEndingWith(1, "update,onShutdown");
         assertTrue(log, log.contains("failed in update"));
         assertTrue(log, log.contains("failed in onShutdown"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileTheWindowClosesEndsTheGame() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(1, "onWindowClosing").contains("failed in onWindowClosing"));
+    }
+
+    @Test
+    public void aSaveThatFailsWhileTheWindowClosesEndsAGameThatGoesOnAfterExceptions() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(1, "go-on,onWindowClosing").contains("failed in onWindowClosing"));
     }
 
     @Test
@@ -187,6 +200,11 @@ public class FailedGameTest
                 game.inFrame.join();
                 game.shutdown();
             }
+            if (failures.contains("onWindowClosing"))
+            {
+                game.inFrame.join();
+                game.windowEvents.onWindowClosing();
+            }
         }
 
         private static void failIn(String method)
@@ -242,6 +260,11 @@ public class FailedGameTest
                 quitting.join();
                 failIn("last-frame");
             }
+            if (failures.contains("onWindowClosing"))
+            {
+                inFrame.complete(Thread.currentThread());
+                return;
+            }
             if (++updates == 1)
             {
                 failIn("update");
@@ -268,6 +291,12 @@ public class FailedGameTest
             }
             scene.append(" at night");
             failIn("render");
+        }
+
+        @Override
+        public void onWindowClosing()
+        {
+            failIn("onWindowClosing");
         }
 
         @Override

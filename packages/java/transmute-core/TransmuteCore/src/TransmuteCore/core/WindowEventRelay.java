@@ -1,6 +1,7 @@
 package TransmuteCore.core;
 
 import TransmuteCore.core.interfaces.WindowEventCallbacks;
+import TransmuteCore.util.Logger;
 
 import java.awt.EventQueue;
 import java.util.concurrent.CompletableFuture;
@@ -12,13 +13,18 @@ import java.util.concurrent.CompletableFuture;
 final class WindowEventRelay implements WindowEventCallbacks
 {
     private final WindowEventCallbacks game;
+    private final Runnable failedClosing;
     private final CompletableFuture<Void> gameReady = new CompletableFuture<>();
     // Each focus event waits for the one before it. Events that all waited for gameReady would run newest first.
     private CompletableFuture<Void> lastFocusEvent = gameReady;
 
-    WindowEventRelay(WindowEventCallbacks game)
+    /**
+     * @param failedClosing Runs after the reason is logged when the game's {@code onWindowClosing()} throws
+     */
+    WindowEventRelay(WindowEventCallbacks game, Runnable failedClosing)
     {
         this.game = game;
+        this.failedClosing = failedClosing;
     }
 
     /**
@@ -46,9 +52,17 @@ final class WindowEventRelay implements WindowEventCallbacks
     {
         // Not held back like the focus events, because the program ends right after this one. A game may save its
         // progress in this hook, and until it is ready it may not have loaded any.
-        if (gameReady.isDone())
+        if (!gameReady.isDone()) return;
+        try
         {
             game.onWindowClosing();
+        }
+        catch (Throwable e)
+        {
+            // Passed on to Java's window code, it would skip the step there that closes the window.
+            Logger.error("Exception in onWindowClosing(): " + e);
+            GameLoop.reportUncaught(e);
+            failedClosing.run();
         }
     }
 
