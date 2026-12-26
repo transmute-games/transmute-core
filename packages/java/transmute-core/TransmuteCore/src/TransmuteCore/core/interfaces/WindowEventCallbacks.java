@@ -32,6 +32,9 @@ public interface WindowEventCallbacks
     /**
      * Called when the game window loses focus.
      * This is a good place to auto-pause the game.
+     * <p>
+     * The window opens before the game is ready. If it loses focus before {@code init()} has finished, this is
+     * called right after, so it can use everything {@code init()} sets up.
      */
     default void onWindowFocusLost()
     {
@@ -41,6 +44,9 @@ public interface WindowEventCallbacks
     /**
      * Called when the game window gains focus.
      * This is a good place to auto-resume the game.
+     * <p>
+     * The window opens before the game is ready. If it gains focus before {@code init()} has finished, this is
+     * called right after, so it can use everything {@code init()} sets up.
      */
     default void onWindowFocusGained()
     {

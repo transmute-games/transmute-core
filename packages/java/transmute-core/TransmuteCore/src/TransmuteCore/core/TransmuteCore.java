@@ -60,6 +60,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     protected volatile Manager manager; //handler for all game object's (backward compatibility, lazy-loaded)
     private final Object managerLock = new Object(); //Lock for thread-safe Manager initialization
     
+    // Not private: the tests have no window, so they report its events here.
+    final WindowEventRelay windowEvents = new WindowEventRelay(this);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
 
@@ -88,7 +90,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         // Only create window and input if not in headless mode
         if (!config.isHeadless()) {
             gameWindow = new GameWindow(config.getTitle(), config.getWidth(), config.getHeight(), config.getScale());
-            gameWindow.setWindowEventCallbacks(this); // Register for window events
+            gameWindow.setWindowEventCallbacks(windowEvents);
             gameWindow.createWindow(config);
             input = new Input(gameWindow.getCanvas(), config.getScale());
         } else {
@@ -139,6 +141,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             config.isStopOnException(),
             this::updateCallback,
             this::renderCallback,
+            windowEvents::gameReady,
             this::endFailedStart
         );
         gameLoop.setTargetFPS(config.getTargetFPS());
@@ -274,6 +277,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         }
         init();
         onGameLoopStart();
+        windowEvents.gameReady();
     }
 
     /**

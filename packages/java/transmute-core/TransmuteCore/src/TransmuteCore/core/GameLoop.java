@@ -21,6 +21,7 @@ public class GameLoop implements Runnable
     private final boolean stopOnException;
     private final Runnable updateCallback;
     private final Runnable renderCallback;
+    private final Runnable startedCallback;
     private final Runnable failedStartCallback;
     
     /**
@@ -54,14 +55,16 @@ public class GameLoop implements Runnable
      */
     public GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback)
     {
-        this(cortex, context, managerProvider, lifecycleCallbacks, exceptionHandler, stopOnException, updateCallback, renderCallback, null);
+        this(cortex, context, managerProvider, lifecycleCallbacks, exceptionHandler, stopOnException, updateCallback, renderCallback, null, null);
     }
     
     /**
+     * @param startedCallback     Runs on the game thread once, after {@code init()} and {@code onGameLoopStart()},
+     *                            when the loop goes on to update and render (can be null)
      * @param failedStartCallback Runs on the game thread, after the reason is logged, when a failed
      *                            {@code init()} or {@code onGameLoopStart()} ends the loop (can be null)
      */
-    GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback, Runnable failedStartCallback)
+    GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback, Runnable startedCallback, Runnable failedStartCallback)
     {
         this.cortex = cortex;
         this.context = context;
@@ -71,6 +74,7 @@ public class GameLoop implements Runnable
         this.stopOnException = stopOnException;
         this.updateCallback = updateCallback;
         this.renderCallback = renderCallback;
+        this.startedCallback = startedCallback;
         this.failedStartCallback = failedStartCallback;
     }
     
@@ -144,6 +148,10 @@ public class GameLoop implements Runnable
                 failedStartCallback.run();
             }
             return;
+        }
+        if (startedCallback != null)
+        {
+            startedCallback.run();
         }
         
         long then = System.nanoTime();

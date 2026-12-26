@@ -1,0 +1,63 @@
+package TransmuteCore.core;
+
+import TransmuteCore.core.interfaces.WindowEventCallbacks;
+
+import java.awt.EventQueue;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Passes window events on to a game. Focus events wait until the game is initialized: the window opens inside
+ * the engine's constructor, before the game loop and the game's own fields exist.
+ */
+final class WindowEventRelay implements WindowEventCallbacks
+{
+    private final WindowEventCallbacks game;
+    private final CompletableFuture<Void> gameReady = new CompletableFuture<>();
+    // Each focus event waits for the one before it. Events that all waited for gameReady would run newest first.
+    private CompletableFuture<Void> lastFocusEvent = gameReady;
+
+    WindowEventRelay(WindowEventCallbacks game)
+    {
+        this.game = game;
+    }
+
+    /**
+     * Passes on the focus events that waited, in order, and from now on each one as it comes.
+     */
+    void gameReady()
+    {
+        gameReady.complete(null);
+    }
+
+    @Override
+    public void onWindowFocusLost()
+    {
+        passOnWhenReady(game::onWindowFocusLost);
+    }
+
+    @Override
+    public void onWindowFocusGained()
+    {
+        passOnWhenReady(game::onWindowFocusGained);
+    }
+
+    @Override
+    public void onWindowClosing()
+    {
+        // Cannot wait: the program ends right after this event.
+        game.onWindowClosing();
+    }
+
+    @Override
+    public void onWindowResized(int newWidth, int newHeight)
+    {
+        game.onWindowResized(newWidth, newHeight);
+    }
+
+    private void passOnWhenReady(Runnable hook)
+    {
+        // Queued, not called: the hook runs on the event dispatch thread even when the game thread completes
+        // gameReady, and an exception in it reaches the terminal instead of ending the chain.
+        lastFocusEvent = lastFocusEvent.thenRun(() -> EventQueue.invokeLater(hook));
+    }
+}
