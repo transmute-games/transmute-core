@@ -138,7 +138,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             null, // Default exception handler (logs and uses stopOnException)
             config.isStopOnException(),
             this::updateCallback,
-            this::renderCallback
+            this::renderCallback,
+            this::endFailedStart
         );
         gameLoop.setTargetFPS(config.getTargetFPS());
         gameLoop.setFpsVerbose(config.isFpsVerbose());
@@ -150,6 +151,11 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     /**
      * Starts the game loop by creating a new thread which starts
      * the {@code run()} method.
+     * <p>
+     * If {@link #init()} or {@link #onGameLoopStart()} throws, the engine logs why and ends the program with
+     * exit code 1, which closes the window. {@link #onShutdown()} is not called. With
+     * {@link GameConfig.Builder#stopOnException(boolean) stopOnException(false)} the game goes on after an
+     * exception, but not after an {@link Error}.
      */
     public synchronized void start()
     {
@@ -213,6 +219,16 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         cleanUp();
     }
 
+
+    /**
+     * Ends the program, because an open window keeps it alive after the game loop has ended.
+     * Not through {@link #shutdown()}: a game may save its progress in {@link #onShutdown()}, and a failed
+     * {@link #init()} may not have loaded any.
+     */
+    private void endFailedStart()
+    {
+        System.exit(1);
+    }
 
     /**
      * Callback invoked after each game update.
