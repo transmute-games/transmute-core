@@ -21,8 +21,6 @@ public class RpgGame extends TransmuteCore
 {
     public static final int CLEAR = Color.toPixelInt(20, 20, 30, 255);
     public static final int TILE = 16;
-    public static final int VIEW_W = 320;
-    public static final int VIEW_H = 240;
 
     private final GameSpec spec;
     private World world;
@@ -53,7 +51,7 @@ public class RpgGame extends TransmuteCore
 
         player = new Player(TILE * 2, TILE * 2);
         world.add(player);
-        camera = new Camera(VIEW_W, VIEW_H);
+        camera = new Camera(getConfig().getWidth(), getConfig().getHeight());
 
         world.addTrigger(new Trigger(
             TILE * 4, TILE * 2, TILE, TILE,
@@ -101,14 +99,15 @@ public class RpgGame extends TransmuteCore
         return GameSpec.loadClasspath("gamespec.properties");
     }
 
-    public static GameConfig headlessConfig(GameSpec spec)
+    public static GameConfig config(GameSpec spec, boolean headless)
     {
+        GameConfig manifest = spec.toGameConfig();
         return new GameConfig.Builder()
-            .title(spec.getTitle())
-            .version("1.0.0")
-            .size(VIEW_W, VIEW_H)
-            .scale(1)
-            .headless(true)
+            .title(manifest.getTitle())
+            .version(manifest.getVersion())
+            .size(manifest.getWidth(), manifest.getHeight())
+            .scale(manifest.getScale())
+            .headless(headless)
             .showStartScreen(false)
             .build();
     }
@@ -117,22 +116,19 @@ public class RpgGame extends TransmuteCore
     {
         GameSpec spec = loadSpec();
         boolean headless = args.length > 0 && "--headless".equals(args[0]);
-        GameConfig config = new GameConfig.Builder()
-            .title(spec.getTitle())
-            .version("1.0.0")
-            .size(VIEW_W, VIEW_H)
-            .scale(2)
-            .headless(headless)
-            .showStartScreen(false)
-            .build();
+        GameConfig config = config(spec, headless);
 
         if (headless)
         {
             try (GameHarness harness = GameHarness.of(() -> new RpgGame(config, spec)))
             {
                 harness.step(1);
-                // Player near origin; camera clamped so screen coords ≈ world coords
-                FrameAssert.assertPixel(harness.renderer(), TILE * 2 + 8, TILE * 2 + 8, Player.COLOR);
+                Camera camera = ((RpgGame) harness.game()).getCamera();
+                FrameAssert.assertPixel(
+                    harness.renderer(),
+                    camera.worldToScreenX(TILE * 2 + 8),
+                    camera.worldToScreenY(TILE * 2 + 8),
+                    Player.COLOR);
                 System.out.println("rpg headless ok hash=0x"
                     + Integer.toHexString(FrameAssert.hash(harness.renderer())));
             }
