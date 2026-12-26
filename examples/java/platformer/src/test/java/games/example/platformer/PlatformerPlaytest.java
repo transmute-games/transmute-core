@@ -28,7 +28,12 @@ public class PlatformerPlaytest
 
     private static PlatformerGame headlessGame()
     {
-        return new PlatformerGame(PlatformerGame.config(PlatformerGame.loadSpec(), true));
+        return headlessGame(PlatformerGame.loadSpec());
+    }
+
+    private static PlatformerGame headlessGame(GameSpec spec)
+    {
+        return new PlatformerGame(PlatformerGame.config(spec, true), spec.getClearColor());
     }
 
     @Test
@@ -52,7 +57,7 @@ public class PlatformerPlaytest
 
             assertTrue("player should be above grounded Y after jump script",
                 game.getPlayer().getY() < groundedY);
-            FrameAssert.assertPixel(harness.renderer(), 0, 0, PlatformerGame.CLEAR);
+            FrameAssert.assertPixel(harness.renderer(), 0, 0, PlatformerGame.loadSpec().getClearColor());
         }
     }
 
@@ -86,7 +91,7 @@ public class PlatformerPlaytest
             {
                 harness.step(1);
             }
-            FrameAssert.assertPixel(harness.renderer(), 0, 0, PlatformerGame.CLEAR);
+            FrameAssert.assertPixel(harness.renderer(), 0, 0, PlatformerGame.loadSpec().getClearColor());
             int hash = FrameAssert.hash(harness.renderer());
             harness.step(5);
             FrameAssert.assertHash(harness.renderer(), hash);
@@ -103,7 +108,7 @@ public class PlatformerPlaytest
             .replaceFirst("(?m)^scale=.*", "scale=3");
         GameSpec spec = GameSpec.loadFile(Files.writeString(temp.newFile().toPath(), manifest));
 
-        try (GameHarness harness = GameHarness.of(() -> new PlatformerGame(PlatformerGame.config(spec, true))))
+        try (GameHarness harness = GameHarness.of(() -> headlessGame(spec)))
         {
             Context screen = (Context) harness.renderer();
             assertEquals(400, screen.getWidth());
@@ -113,6 +118,23 @@ public class PlatformerPlaytest
             harness.step(1);
             int ground = Color.toPixelInt(100, 100, 100, 255);
             FrameAssert.assertPixel(harness.renderer(), 399, 199, ground);
+        }
+    }
+
+    /** The bug: editing the background in gamespec.properties had no effect, because the game held a color of its own. */
+    @Test
+    public void takesItsBackgroundFromTheManifest() throws IOException
+    {
+        String manifest = Files.readString(Path.of("src/main/resources/gamespec.properties"))
+            .replaceFirst("(?m)^clear\\.r=.*", "clear.r=150")
+            .replaceFirst("(?m)^clear\\.g=.*", "clear.g=90")
+            .replaceFirst("(?m)^clear\\.b=.*", "clear.b=200");
+        GameSpec spec = GameSpec.loadFile(Files.writeString(temp.newFile().toPath(), manifest));
+
+        try (GameHarness harness = GameHarness.of(() -> headlessGame(spec)))
+        {
+            harness.step(1);
+            FrameAssert.assertPixel(harness.renderer(), 0, 0, Color.toPixelInt(150, 90, 200, 255));
         }
     }
 }

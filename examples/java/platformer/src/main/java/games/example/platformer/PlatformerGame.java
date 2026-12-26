@@ -21,15 +21,16 @@ import java.util.List;
  */
 public class PlatformerGame extends TransmuteCore
 {
-    public static final int CLEAR = Color.toPixelInt(40, 60, 80, 255);
     public static final int GROUND_HEIGHT = 20;
 
+    private final int clearColor;
     private Player player;
     private List<Platform> platforms;
 
-    public PlatformerGame(GameConfig config)
+    public PlatformerGame(GameConfig config, int clearColor)
     {
         super(config);
+        this.clearColor = clearColor;
     }
 
     @Override
@@ -59,7 +60,7 @@ public class PlatformerGame extends TransmuteCore
     public void render(Manager manager, IRenderer renderer)
     {
         Context ctx = (Context) renderer;
-        ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), CLEAR);
+        ctx.renderFilledRectangle(0, 0, ctx.getWidth(), ctx.getHeight(), clearColor);
         for (Platform platform : platforms)
         {
             platform.render(ctx);
@@ -98,16 +99,17 @@ public class PlatformerGame extends TransmuteCore
 
     public static void main(String[] args)
     {
+        GameSpec spec = loadSpec();
         boolean headless = args.length > 0 && "--headless".equals(args[0]);
-        GameConfig config = config(loadSpec(), headless);
+        GameConfig config = config(spec, headless);
 
         if (headless)
         {
-            try (GameHarness harness = GameHarness.of(() -> new PlatformerGame(config)))
+            try (GameHarness harness = GameHarness.of(() -> new PlatformerGame(config, spec.getClearColor())))
             {
                 harness.step(90);
                 PlatformerGame game = (PlatformerGame) harness.game();
-                FrameAssert.assertPixel(harness.renderer(), 0, 0, CLEAR);
+                FrameAssert.assertPixel(harness.renderer(), 0, 0, spec.getClearColor());
                 System.out.println("platformer headless ok onGround="
                     + game.getPlayer().isOnGround()
                     + " y=" + game.getPlayer().getY()
@@ -116,6 +118,6 @@ public class PlatformerGame extends TransmuteCore
             return;
         }
 
-        new PlatformerGame(config).start();
+        new PlatformerGame(config, spec.getClearColor()).start();
     }
 }
