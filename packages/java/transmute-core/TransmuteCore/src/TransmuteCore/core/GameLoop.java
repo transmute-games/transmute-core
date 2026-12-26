@@ -196,7 +196,7 @@ public class GameLoop implements Runnable
             then = now;
             boolean shouldRender = false;
             
-            while (unprocessed >= 1)
+            while (unprocessed >= 1 && running.get())
             {
                 long updateStart = System.nanoTime();
                 try

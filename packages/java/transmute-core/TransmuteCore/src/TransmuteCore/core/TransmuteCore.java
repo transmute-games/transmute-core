@@ -13,6 +13,9 @@ import TransmuteCore.util.Logger;
 import TransmuteCore.util.Util;
 import TransmuteCore.assets.AssetManager;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+
 /**
  * {@code TransmuteCore} is the main game engine class.
  * <br>
@@ -64,6 +67,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     final WindowEventRelay windowEvents = new WindowEventRelay(this);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
+    // Held while the game loop draws a frame, so that shutdown() on another thread can wait for its end.
+    private final ReentrantLock drawing = new ReentrantLock();
 
     /**
      * Creates the game engine instance with a GameConfig.
@@ -206,8 +211,9 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      *
      * @return True if the game loop is running, false otherwise.
      */
-    public synchronized boolean isRunning()
+    public boolean isRunning()
     {
+        // Takes no lock: render() may ask this while shutdown() holds the lock and waits for that frame.
         return gameLoop.isRunning();
     }
     
@@ -236,25 +242,49 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      *
      * @return True if the game loop is paused, false otherwise.
      */
-    public synchronized boolean isPaused()
+    public boolean isPaused()
     {
+        // Takes no lock, for the same reason as isRunning().
         return gameLoop.isPaused();
     }
 
     /**
      * Gracefully shuts down the game loop and cleans up resources.
      * This method is thread-safe.
+     * <p>
+     * No new frame is drawn after this call. If another thread is drawing one, this waits up to a second for it
+     * to finish before it calls {@link #onShutdown()} and closes the window.
      */
     public synchronized void shutdown()
     {
         if (!gameLoop.stopIfRunning()) return;
         
+        waitForFrameBeingDrawn();
+
         // Call lifecycle hook before cleanup
         onShutdown();
         
         cleanUp();
     }
 
+    /**
+     * Returns at once on the thread that draws, where a game may call {@link #shutdown()} from {@link #render}.
+     */
+    private void waitForFrameBeingDrawn()
+    {
+        try
+        {
+            // Limited, because render() may itself wait for the thread that is quitting the game.
+            if (drawing.tryLock(1, TimeUnit.SECONDS))
+            {
+                drawing.unlock();
+            }
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     /**
      * Ends the program, because an open window keeps it alive after the game loop has ended.
@@ -272,8 +302,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void endFailedRun()
     {
-        // After shutdown() the last frame may still draw, and fails because the window is gone. That game has
-        // ended normally.
+        // The game may call shutdown() and then fail before that frame is over. It has ended normally.
         if (!gameLoop.stopIfRunning()) return;
         try
         {
@@ -305,10 +334,17 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void renderCallback()
     {
-        if (renderPipeline != null) {
-            renderPipeline.render();
-        } else if (gameConfig.isHeadless() && ctx != null) {
-            renderHeadlessFrame();
+        drawing.lock();
+        try {
+            // Checked under the lock: once shutdown() has passed it, no frame may start.
+            if (!gameLoop.isRunning()) return;
+            if (renderPipeline != null) {
+                renderPipeline.render();
+            } else if (gameConfig.isHeadless() && ctx != null) {
+                renderHeadlessFrame();
+            }
+        } finally {
+            drawing.unlock();
         }
     }
 

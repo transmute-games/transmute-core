@@ -11,14 +11,17 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
  * Stated intent: a game whose onEngineStart(), init(), update() or render() throws logs why and ends with a
- * failure code, unless its own exception handling says to go on. Each game is its own program, started the way
- * a player starts it. They have no window, because the engine's tests run without a display.
+ * failure code, unless its own exception handling says to go on. A game that quits with shutdown() ends without
+ * an exception from a frame drawn after that. Each game is its own program, started the way a player starts it.
+ * They have no window, because the engine's tests run without a display.
  */
 public class FailedGameTest
 {
@@ -82,12 +85,26 @@ public class FailedGameTest
         assertTrue(log, log.contains("failed in onShutdown"));
     }
 
-    /** After shutdown() the engine still draws the frame it is in, without what the game has let go of. */
     @Test
-    public void aGameThatQuitsIsNotAFailedGame() throws Exception
+    public void aGameThatQuitsInUpdateLogsNoException() throws Exception
     {
         String log = logOfGameEndingWith(0, "quit");
         assertTrue(log, log.contains(SAVED));
+        assertFalse(log, log.contains("Exception"));
+    }
+
+    @Test
+    public void aGameThatQuitsWhileAnotherThreadDrawsLogsNoException() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "quit-while-drawing");
+        assertTrue(log, log.contains(SAVED));
+        assertFalse(log, log.contains("Exception"));
+    }
+
+    @Test
+    public void aGameThatQuitsWhileItsDrawWaitsForTheQuittingThreadEnds() throws Exception
+    {
+        assertTrue(logOfGameEndingWith(0, "draw-waits-for-quit").contains(SAVED));
     }
 
     /** onShutdown() waits for the game thread, so that nothing changes while it saves. */
@@ -139,7 +156,7 @@ public class FailedGameTest
         // Static, because onEngineStart() runs before a game's own fields are set.
         private static List<String> failures;
         private final GameSpec spec;
-        private final CompletableFuture<Thread> updating = new CompletableFuture<>();
+        private final CompletableFuture<Thread> inFrame = new CompletableFuture<>();
         private final CompletableFuture<Void> quitting = new CompletableFuture<>();
         private StringBuilder scene = new StringBuilder("village");
         private int updates;
@@ -165,9 +182,9 @@ public class FailedGameTest
                 .build();
             FailingGame game = new FailingGame(config, GameSpec.loadFile(Path.of(args[1])));
             game.start();
-            if (failures.contains("last-frame"))
+            if (List.of("last-frame", "quit-while-drawing", "draw-waits-for-quit").contains(args[0]))
             {
-                game.updating.join();
+                game.inFrame.join();
                 game.shutdown();
             }
         }
@@ -208,11 +225,20 @@ public class FailedGameTest
             }
             if (failures.contains("quit"))
             {
-                shutdown();
+                scene.append(" by day");
+                if (updates == 0)
+                {
+                    // The loop makes up for a slow update with several in a row, so more are due when the game quits.
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+                }
+                else
+                {
+                    shutdown();
+                }
             }
             if (failures.contains("last-frame"))
             {
-                updating.complete(Thread.currentThread());
+                inFrame.complete(Thread.currentThread());
                 quitting.join();
                 failIn("last-frame");
             }
@@ -230,6 +256,16 @@ public class FailedGameTest
         public void render(Manager manager, IRenderer renderer)
         {
             renders++;
+            if (failures.contains("quit-while-drawing"))
+            {
+                inFrame.complete(Thread.currentThread());
+                goOnDrawingAfterShutdown();
+            }
+            if (failures.contains("draw-waits-for-quit"))
+            {
+                inFrame.complete(Thread.currentThread());
+                quitting.join();
+            }
             scene.append(" at night");
             failIn("render");
         }
@@ -238,13 +274,23 @@ public class FailedGameTest
         public void onShutdown()
         {
             failIn("onShutdown");
+            quitting.complete(null);
             if (failures.contains("last-frame"))
             {
-                quitting.complete(null);
-                waitFor(updating.join());
+                waitFor(inFrame.join());
             }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        /** Long enough for a shutdown() that does not wait for this draw to let go of the scene it uses. */
+        private void goOnDrawingAfterShutdown()
+        {
+            while (isRunning())
+            {
+                Thread.onSpinWait();
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
         }
 
         private static void waitFor(Thread thread)
