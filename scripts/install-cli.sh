@@ -48,14 +48,16 @@ check_dependencies() {
 }
 
 # GitHub's list is not in version order (cli-v1.0.10 has been listed below cli-v1.0.6)
-# and comes in pages, so the highest version is known only after the last page. A page
-# that fails to load stops the install, which would otherwise pick an older version.
+# and comes in pages, so the highest version is known only after the empty page that
+# ends it. Any other page without releases stops the install, which would otherwise
+# pick an older version.
 get_latest_release() {
     page=1
     tags=""
     while :; do
         releases=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page") || return 1
-        found=$(printf '%s\n' "$releases" | grep -oE '"tag_name": *"[^"]+"') || break
+        if [ "$(printf '%s' "$releases" | tr -d '[:space:]')" = "[]" ]; then break; fi
+        found=$(printf '%s\n' "$releases" | grep -oE '"tag_name": *"[^"]+"') || return 1
         tags=$(printf '%s\n%s' "$tags" "$found")
         page=$((page + 1))
     done

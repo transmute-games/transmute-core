@@ -43,14 +43,18 @@ function Test-JavaInstallation {
 }
 
 # GitHub's list is not in version order (cli-v1.0.10 has been listed below cli-v1.0.6)
-# and comes in pages, so the highest version is known only after the last page.
+# and comes in pages, so the highest version is known only after the empty page that
+# ends it. Any other page without releases stops the install, which would otherwise
+# pick an older version.
 function Get-LatestRelease {
     try {
         $versions = @()
         for ($page = 1; ; $page++) {
             $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100&page=$page"
-            $tags = @($releases | ForEach-Object { $_.tag_name } | Where-Object { $_ })
-            if ($tags.Count -eq 0) { break }
+            $entries = @($releases | Where-Object { $_ })
+            if ($entries.Count -eq 0) { break }
+            $tags = @($entries | ForEach-Object { $_.tag_name } | Where-Object { $_ })
+            if ($tags.Count -eq 0) { throw "GitHub did not return a list of releases" }
             $versions += $tags -match '^cli-v[0-9]+\.[0-9]+\.[0-9]+$' -replace '^cli-v', ''
         }
         return $versions | Sort-Object { [version]$_ } | Select-Object -Last 1

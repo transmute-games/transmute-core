@@ -3,7 +3,13 @@
 //
 // The real installer runs in a temporary home. Only curl is a stand-in, so nothing
 // is downloaded; it saves each file's address in place of the file.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -14,6 +20,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Every case starts Java several times, which is slow while other checks run.
+setDefaultTimeout(30_000);
 
 // The public list as GitHub returned it on 2026-12-25, first to last.
 const listed = [
@@ -36,12 +45,13 @@ const curl = `#!/usr/bin/env bun
 import { writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const url = new URL(args.find((arg) => arg.startsWith("https://")));
-const { LISTED, PAGE_SIZE, FAILED_PAGE } = process.env;
+const { LISTED, PAGE_SIZE, FAILED_PAGE, FAILED_STATUS } = process.env;
 if (url.hostname === "api.github.com") {
   const page = Number(url.searchParams.get("page") ?? 1);
   if (page === Number(FAILED_PAGE)) {
-    // Without -f, curl prints an error reply and succeeds.
-    if (args.some((arg) => /^-[a-zA-Z]*f/.test(arg))) process.exit(22);
+    // Only with -f does curl fail on an HTTP error; otherwise it prints the reply.
+    const strict = args.some((arg) => /^-[a-zA-Z]*f/.test(arg));
+    if (strict && Number(FAILED_STATUS) >= 400) process.exit(22);
     console.log(JSON.stringify({ message: "API rate limit exceeded" }, null, 2));
   } else {
     const size = Number(PAGE_SIZE);
@@ -55,7 +65,7 @@ if (url.hostname === "api.github.com") {
 
 let home: string;
 
-function install(reply: { PAGE_SIZE: string; FAILED_PAGE?: string }) {
+function install(reply: Record<string, string>) {
   const script = join(import.meta.dir, "../scripts/install-cli.sh");
   const env: Record<string, string | undefined> = {
     ...process.env,
@@ -93,10 +103,19 @@ for (const [place, size] of [
   });
 }
 
-test("installs nothing when part of the list cannot be read", () => {
-  const result = install({ PAGE_SIZE: "4", FAILED_PAGE: "2" });
+for (const [reply, status] of [
+  ["an HTTP error", "403"],
+  ["something other than releases", "200"],
+]) {
+  test(`installs nothing when a later page is ${reply}`, () => {
+    const result = install({
+      PAGE_SIZE: "4",
+      FAILED_PAGE: "2",
+      FAILED_STATUS: status,
+    });
 
-  expect(result.err).toContain("Could not determine latest version");
-  expect(result.code).not.toBe(0);
-  expect(existsSync(installed("transmute-cli.jar"))).toBe(false);
-});
+    expect(result.err).toContain("Could not determine latest version");
+    expect(result.code).not.toBe(0);
+    expect(existsSync(installed("transmute-cli.jar"))).toBe(false);
+  });
+}
