@@ -74,7 +74,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private RenderPipeline renderPipeline; //The render pipeline
     private boolean waitingForFrame; //Whether shutdown() waits for an update or render, guarded by this object's lock
     private volatile boolean shutdownFailed; //Whether onShutdown() threw after shutdown()
-    private volatile Thread quittingThread; //The thread that quits the game, null until one does
+    private final Object quittingLock = new Object(); //Never held for long, unlike this object's lock during onShutdown()
+    private Thread quittingThread; //The thread that quits the game, null until one does, guarded by quittingLock
     private final CompletableFuture<Void> saved = new CompletableFuture<>(); //Done when onShutdown() ends normally in shutdown()
 
     /**
@@ -228,20 +229,31 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     /**
      * Pauses the game loop.
      * The game thread continues running but update/render are not called.
-     * This method is thread-safe.
+     * This method is thread-safe. It does nothing once the game quits.
      */
-    public synchronized void pause()
+    public void pause()
     {
-        gameLoop.pause();
+        // Does not wait for the lock of a game that quits. onShutdown() may show a dialog under that lock, and a game
+        // whose window then loses its focus may call this on the very thread that draws the dialog.
+        if (!gameLoop.isRunning()) return;
+        synchronized (this)
+        {
+            gameLoop.pause();
+        }
     }
     
     /**
      * Resumes the game loop from a paused state.
-     * This method is thread-safe.
+     * This method is thread-safe. It does nothing once the game quits.
      */
-    public synchronized void resume()
+    public void resume()
     {
-        gameLoop.resume();
+        // Does not wait for that lock either, for the same reason as pause().
+        if (!gameLoop.isRunning()) return;
+        synchronized (this)
+        {
+            gameLoop.resume();
+        }
     }
     
     /**
@@ -324,9 +336,13 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private boolean beginQuitting()
     {
-        if (!gameLoop.stopIfRunning()) return false;
-        quittingThread = Thread.currentThread();
-        return true;
+        // Both in one step, or a window that closes between them would end the program without waiting for the save.
+        synchronized (quittingLock)
+        {
+            if (!gameLoop.stopIfRunning()) return false;
+            quittingThread = Thread.currentThread();
+            return true;
+        }
     }
 
     /**
@@ -436,8 +452,11 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private void waitUntilSaved()
     {
-        // On this very thread, onShutdown() cannot go on before this returns.
-        if (quittingThread == null || quittingThread == Thread.currentThread()) return;
+        synchronized (quittingLock)
+        {
+            // On this very thread, onShutdown() cannot go on before this returns.
+            if (quittingThread == null || quittingThread == Thread.currentThread()) return;
+        }
         // Handles the window's events meanwhile, because onShutdown() may need them, for example to show a dialog.
         SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
         // Queued, so that the loop cannot be told to end before it has begun.

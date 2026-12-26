@@ -210,6 +210,13 @@ public class FailedGameTest
         assertEquals(log, 1, log.lines().filter(line -> line.contains("Exception in onWindowClosing()")).count());
     }
 
+    /** A dialog that the save shows takes the focus from the window, and gives it back. */
+    @Test
+    public void aGameThatPausesWithoutFocusFinishesItsSaveWhenItsWindowCloses() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save,focus-changes");
+    }
+
     @Test
     public void aGameWhoseShutdownHookQuitsItSavesAndEndsWhenItsWindowCloses() throws Exception
     {
@@ -358,6 +365,11 @@ public class FailedGameTest
                 {
                     game.clickClose();
                 }
+                if (failures.contains("focus-changes"))
+                {
+                    game.windowEvents.onWindowFocusLost();
+                    game.windowEvents.onWindowFocusGained();
+                }
                 game.clicked.complete(null);
                 return;
             }
@@ -489,6 +501,18 @@ public class FailedGameTest
         }
 
         @Override
+        public void onWindowFocusLost()
+        {
+            pause();
+        }
+
+        @Override
+        public void onWindowFocusGained()
+        {
+            resume();
+        }
+
+        @Override
         public void onWindowClosing()
         {
             failIn("onWindowClosing");
@@ -505,7 +529,7 @@ public class FailedGameTest
             if (failures.contains("window-closes-in-save"))
             {
                 clicked.join();
-                // As a dialog does. The window's thread comes to this only after the clicks, if they let it go on.
+                // As a dialog does. The window's thread comes to this only after its events, if they let it go on.
                 runOnWindowThread(() -> { });
             }
             failIn("onShutdown");
