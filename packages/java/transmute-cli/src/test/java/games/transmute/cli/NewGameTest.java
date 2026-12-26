@@ -116,6 +116,25 @@ public class NewGameTest {
         }
     }
 
+    /** The bug: the CLI printed a Java stack trace under its plain message when the game's folder already existed. */
+    @Test
+    public void newGameInAFolderThatExistsEndsWithOneLine() throws Exception {
+        Path games = folderWithNewGame();
+
+        assertEquals("Error generating project: Directory 'my-game' already exists\n", failToMakeMyGame(games));
+    }
+
+    /** The same stack trace was all that said why a game could not be written: the message above it was only a path. */
+    @Test
+    public void newGameThatCannotBeWrittenSaysWhyInOneLine() throws Exception {
+        Path games = temp.newFolder("games").toPath().toRealPath();
+        assertTrue(games.toFile().setWritable(false));
+        assumeFalse("root can write to any folder", Files.isWritable(games));
+
+        assertEquals("Generating project 'my-game' with template 'basic'...\n"
+            + "Error generating project: " + games.resolve("my-game") + ": Permission denied\n", failToMakeMyGame(games));
+    }
+
     /** The bug: the README said to share a game with {@code ./gradlew fatJar}, a task that no new game has. */
     @Test
     public void readmeCommandsForBuildingANewGameWork() throws Exception {
@@ -197,6 +216,11 @@ public class NewGameTest {
         Path games = temp.newFolder("games").toPath();
         run(games, JAVA_HOME + "/bin/java", "-jar", CLI_JAR.toString(), "new", "my-game", "-y");
         return games;
+    }
+
+    private String failToMakeMyGame(Path games) throws IOException, InterruptedException {
+        return run(games, "sh", "-c", "\"$JAVA_HOME/bin/java\" -jar \"$0\" new my-game -y || [ $? -eq 1 ]",
+            CLI_JAR.toString());
     }
 
     private String run(Path folder, String... command) throws IOException, InterruptedException {
