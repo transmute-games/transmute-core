@@ -523,6 +523,7 @@ public class Context implements IRenderer
     /**
      * Sets the color used to clear last frame.
      * Use <pre>Color.toPixInt()</pre>.
+     * A game's window shows a see-through color over black, never over the last frame.
      *
      * @param color Background clear color.
      */
@@ -659,6 +660,7 @@ public class Context implements IRenderer
 
     /**
      * Clears the context with a custom color.
+     * A game's window shows a see-through color over black, never over the last frame.
      *
      * @param color Color to clear with.
      */

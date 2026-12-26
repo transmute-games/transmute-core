@@ -68,10 +68,7 @@ public class RenderPipeline
         // Create or recreate volatile image if needed
         if (nativeImage == null || nativeImage.contentsLost())
         {
-            nativeImage = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                    .getDefaultScreenDevice()
-                    .getDefaultConfiguration()
-                    .createCompatibleVolatileImage(ctxWidth, ctxHeight, VolatileImage.TRANSLUCENT);
+            nativeImage = createNativeImage(ctxWidth, ctxHeight);
         }
         
         BufferStrategy bs = gameWindow.getBufferStrategy();
@@ -95,8 +92,9 @@ public class RenderPipeline
             return;
         }
 
-        // Composite context to hardware-accelerated volatile image
+        // Replaces the last frame instead of blending over it: a game may clear its screen with a see-through color.
         Graphics2D volatileGraphics = nativeImage.createGraphics();
+        volatileGraphics.setComposite(AlphaComposite.Src);
         volatileGraphics.drawImage(renderer.getImage(), 0, 0, null);
         volatileGraphics.dispose();
         
@@ -114,6 +112,15 @@ public class RenderPipeline
         bs.show();
     }
     
+    // Not private: the tests have no screen to ask for an image, so they supply one in memory.
+    VolatileImage createNativeImage(int width, int height)
+    {
+        return GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice()
+                .getDefaultConfiguration()
+                .createCompatibleVolatileImage(width, height, VolatileImage.TRANSLUCENT);
+    }
+
     /**
      * Cleans up resources used by the render pipeline.
      */
