@@ -21,6 +21,7 @@ public class GameLoop implements Runnable
     private final boolean stopOnException;
     private final Runnable updateCallback;
     private final Runnable renderCallback;
+    private final Runnable failedStartCallback;
     
     /**
      * Functional interface for lazy Manager access.
@@ -53,6 +54,15 @@ public class GameLoop implements Runnable
      */
     public GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback)
     {
+        this(cortex, context, managerProvider, lifecycleCallbacks, exceptionHandler, stopOnException, updateCallback, renderCallback, null);
+    }
+    
+    /**
+     * @param failedStartCallback Runs on the game thread, after the reason is logged, when a failed
+     *                            {@code init()} or {@code onGameLoopStart()} ends the loop (can be null)
+     */
+    GameLoop(Cortex cortex, GameContext context, ManagerProvider managerProvider, LifecycleCallbacks lifecycleCallbacks, GameLoopExceptionHandler exceptionHandler, boolean stopOnException, Runnable updateCallback, Runnable renderCallback, Runnable failedStartCallback)
+    {
         this.cortex = cortex;
         this.context = context;
         this.managerProvider = managerProvider;
@@ -61,6 +71,7 @@ public class GameLoop implements Runnable
         this.stopOnException = stopOnException;
         this.updateCallback = updateCallback;
         this.renderCallback = renderCallback;
+        this.failedStartCallback = failedStartCallback;
     }
     
     /**
@@ -125,23 +136,14 @@ public class GameLoop implements Runnable
     @Override
     public void run()
     {
-        // Initialize cortex with exception handling
-        try
+        if (!initialize())
         {
-            cortex.init();
-            
-            // Call lifecycle hook after cortex initialization
-            if (lifecycleCallbacks != null)
+            isRunning = false;
+            if (failedStartCallback != null)
             {
-                lifecycleCallbacks.onGameLoopStart();
+                failedStartCallback.run();
             }
-        }
-        catch (Exception e)
-        {
-            if (handleGameLoopException("init", e))
-            {
-                return; // Stop the game loop
-            }
+            return;
         }
         
         long then = System.nanoTime();
@@ -244,6 +246,37 @@ public class GameLoop implements Runnable
                 frames = 0;
                 updates = 0;
             }
+        }
+    }
+    
+    /**
+     * @return Whether the loop goes on to update and render
+     */
+    private boolean initialize()
+    {
+        try
+        {
+            cortex.init();
+            
+            // Call lifecycle hook after cortex initialization
+            if (lifecycleCallbacks != null)
+            {
+                lifecycleCallbacks.onGameLoopStart();
+            }
+            return true;
+        }
+        catch (Exception e)
+        {
+            return !handleGameLoopException("init", e);
+        }
+        catch (Error e)
+        {
+            // An exception handler takes only an Exception, so an Error always ends the start. It still goes to
+            // the thread's own handler, where a game may report crashes and which prints it by default.
+            Logger.error("Error in game loop (init): " + e);
+            Thread thread = Thread.currentThread();
+            thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
+            return false;
         }
     }
     

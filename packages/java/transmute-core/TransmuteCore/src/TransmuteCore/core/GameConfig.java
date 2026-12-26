@@ -273,6 +273,11 @@ public final class GameConfig
             return this;
         }
         
+        /**
+         * Sets whether an exception in {@code init()}, {@code update()} or {@code render()} stops the game
+         * loop, as it does by default. One in {@code init()} then also ends the program; see
+         * {@link TransmuteCore#start()}.
+         */
         public Builder stopOnException(boolean stopOnException)
         {
             this.stopOnException = stopOnException;

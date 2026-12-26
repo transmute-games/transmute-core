@@ -133,7 +133,7 @@ public class RPGTemplate implements ProjectTemplate {
             
                 public static void main(String[] args) {
                     GameSpec spec = GameSpec.loadClasspath("gamespec.properties");
-                    // Read before the window opens: a game that fails after that leaves it open and blank.
+                    // Read before the window opens, so a manifest without a player never shows one.
                     World.Actor spawn = spec.createWorld().findActor("player");
                     if (spawn == null) {
                         throw new IllegalStateException("gamespec.properties must define spawn.player");

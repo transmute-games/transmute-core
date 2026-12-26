@@ -36,6 +36,8 @@ public void render(Manager manager, IRenderer renderer) {
 
 Imports come from `TransmuteCore.core` for `TransmuteCore`, `GameConfig`, and `Manager`; `IRenderer` is in `TransmuteCore.core.interfaces.services`, and `Context` is in `TransmuteCore.graphics`.
 
+If `init()` throws, the game logs why, closes its window and ends with exit code 1. To go on instead, catch the exception in `init()`, or build the configuration with `.stopOnException(false)`, which also keeps the game running after exceptions in `update` and `render`. A Java `Error`, such as a static field that fails to load, always ends the game.
+
 ## Services
 
 Use `manager.getAssetManager()`, `getStateManager()`, `getObjectManager()`, and `getInputHandler()`. Bootstrap defaults before accessing default services. Prefer `getInputHandler()` because headless mode supplies a `SimulatedInput` implementation.
