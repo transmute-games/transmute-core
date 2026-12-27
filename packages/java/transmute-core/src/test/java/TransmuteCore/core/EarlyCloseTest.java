@@ -16,8 +16,10 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * Stated intent: when a player closes a game's window before init() is done, onWindowClosing() is not called with
- * progress the game never loaded. The game saves from that hook, as the example in WindowEventCallbacks does. The
- * engine's tests run without a display, so they report the closing window themselves and cannot see it close.
+ * progress the game never loaded. Nor is onShutdown() when the game quits with shutdown() before then, as from a
+ * shutdown hook on Ctrl+C. The game saves from both hooks, as the examples in WindowEventCallbacks and
+ * LifecycleCallbacks do. The engine's tests run without a display, so they report the closing window themselves and
+ * cannot see it close.
  */
 public class EarlyCloseTest
 {
@@ -40,6 +42,24 @@ public class EarlyCloseTest
         {
             game.finishLoading.complete(null);
             game.shutdown();
+        }
+    }
+
+    @Test
+    public void quittingAGameWhileItLoadsKeepsTheSavedProgress() throws Exception
+    {
+        Path save = saveWith("coins=120");
+        SavingGame game = new SavingGame(save);
+        game.start();
+        try
+        {
+            game.loading.get(10, TimeUnit.SECONDS);
+            game.shutdown();
+            assertEquals("coins=120", Files.readString(save));
+        }
+        finally
+        {
+            game.finishLoading.complete(null);
         }
     }
 
@@ -114,6 +134,17 @@ public class EarlyCloseTest
 
         @Override
         public void onWindowClosing()
+        {
+            saveProgress();
+        }
+
+        @Override
+        public void onShutdown()
+        {
+            saveProgress();
+        }
+
+        private void saveProgress()
         {
             try
             {

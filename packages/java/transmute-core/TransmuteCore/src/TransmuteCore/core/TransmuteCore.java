@@ -75,7 +75,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private volatile boolean shutdownFailed; //Whether onShutdown() threw after shutdown()
     private final Object quittingLock = new Object(); //Never held for long, unlike this object's lock during onShutdown()
     private Thread quittingThread; //The thread that quits the game, null until one does, guarded by quittingLock
-    private final CompletableFuture<Void> saved = new CompletableFuture<>(); //Done when onShutdown() ends normally in shutdown()
+    private final CompletableFuture<Void> saved = new CompletableFuture<>(); //Done when onShutdown() ended normally in shutdown() or was left out
 
     /**
      * Creates the game engine instance with a GameConfig.
@@ -283,13 +283,17 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * before the window is gone. If the player closes the window meanwhile, {@link #onWindowClosing()} is called as soon
      * as {@link #onShutdown()} has returned, and then the program ends.
      * <p>
+     * Before {@link #init()} and {@link #onGameLoopStart()} are done, this closes the window without a call to
+     * {@link #onShutdown()}, because the game may not have loaded the progress it would save there. A game that calls
+     * this so early, for example in {@link #init()}, first closes what it has opened itself. A background thread that it
+     * leaves running keeps the program alive without a window.
+     * <p>
      * Called on the event dispatch thread while another thread quits the game, for example in an
      * {@link #onWindowClosing()} that already ran when that thread began, this returns after {@link #onShutdown()} has.
      * It handles the window's events until then, so {@link #onShutdown()} may show a dialog. It cannot do so in a
      * synchronized method of the game, because the other thread needs the lock of that method.
      * <p>
-     * A shutdown hook of the program may call this too, so that a game also saves when Ctrl+C ends it. That may happen
-     * before {@link #init()} is done, so {@link #onShutdown()} saves only what the game has loaded by then. If the player
+     * A shutdown hook of the program may call this too, so that a game also saves when Ctrl+C ends it. If the player
      * closes the window of such a game, {@link #onShutdown()} may still show a dialog. It cannot do so if the game itself
      * calls {@code System.exit()} on the event dispatch thread, for example in {@link #onWindowClosing()}, because that
      * thread then waits for the hook. Call this there instead.
@@ -342,7 +346,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     }
 
     /**
-     * @return What {@link #onShutdown()} threw, null if it ended normally
+     * @return What {@link #onShutdown()} threw, null if it ended normally or the game was still loading
      */
     private synchronized Throwable endGame()
     {
@@ -355,7 +359,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         // Call lifecycle hook before cleanup
         try
         {
-            onShutdown();
+            // A game may save its progress in this hook, and until it is ready it may not have loaded any.
+            if (windowEvents.isGameReady()) onShutdown();
         }
         catch (Throwable e)
         {

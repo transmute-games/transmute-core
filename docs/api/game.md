@@ -44,6 +44,8 @@ After a failed `update` or `render`, the engine calls `onShutdown()` before it e
 
 A game quits by calling `shutdown()`, which also calls `onShutdown()`. An `update` or `render` that calls it runs on to its end, and can still look up its loaded assets by name until then. If `onShutdown()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`. A program that is already ending, for example because it called `System.exit()`, keeps its own exit code. `shutdown()` does not pass the exception on, so to handle a failed save yourself, catch it in `onShutdown()`.
 
+If the game quits while it is still loading, before `init()` and `onGameLoopStart()` are done, its window closes without a call to `onShutdown()`. Otherwise a save there could replace the player's progress with values the game has not loaded yet. A game that calls `shutdown()` so early, for example in `init()` when a file is missing, first closes what it has opened itself. A background thread that it leaves running keeps the program alive without a window.
+
 If the player closes the window while the game is quitting, the program ends only after `onShutdown()` has returned, so a save that is still being written is finished. The window stays open until then, and `onShutdown()` may show a dialog meanwhile. Your `onWindowClosing()` is called after that, when the window may already be gone. It is not called if `onShutdown()` throws, or if a failed `update` or `render` ends the game.
 
 Once the game quits, your `onWindowFocusLost()` and `onWindowFocusGained()` are not called any more, also when a dialog that `onShutdown()` shows takes the focus from the window.
@@ -58,20 +60,9 @@ Runtime.getRuntime().addShutdownHook(new Thread(game::shutdown));
 game.start();
 ```
 
-Such a hook also calls `onShutdown()` when the player stops the program or closes the window while `init()` is still loading. Save only once `init()` is done, or the game replaces the player's progress with values it has not loaded yet:
-
-```java
-private volatile boolean loaded; // The last line of init() sets this to true.
-
-@Override
-public void onShutdown() {
-    if (loaded) saveProgress();
-}
-```
-
 If the player closes the window of such a game, the hook also calls `onShutdown()`, which may show a dialog there too. To quit the game yourself in a window hook or a listener, such as one for the Escape key, call `shutdown()` instead of `System.exit()`. `System.exit()` keeps the window's own thread waiting for the shutdown hook, so a dialog in `onShutdown()` freezes and the game does not end.
 
-A game that implements `onWindowClosing()` can also save its progress there when the player closes the window. If the player closes the window while the game is still loading, before `init()` and `onGameLoopStart()` are done, the game ends without that call, for the same reason. If `onWindowClosing()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`.
+A game that implements `onWindowClosing()` can also save its progress there when the player closes the window. If the player closes the window while the game is still loading, before `init()` and `onGameLoopStart()` are done, the game ends without that call, as it does without one to `onShutdown()`. If `onWindowClosing()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`.
 
 ## Services
 
