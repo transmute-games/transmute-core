@@ -31,7 +31,8 @@ import static org.junit.Assert.assertTrue;
  * first. It may also call shutdown() inside its own update() or render() and go on to look up a loaded picture by name
  * there. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits
  * it, but only after an onShutdown() that is still saving. That save may need the window's thread, as a dialog does, also
- * when onWindowClosing() calls shutdown() itself or is a synchronized method, and it may run on that very thread.
+ * when onWindowClosing() calls shutdown() itself or is a synchronized method, and it may run on that very thread. A dialog
+ * also takes the focus from the window, and the hooks for that may be synchronized methods too.
  * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
  * without a display, so a game here reports its closing window to the engine itself.
  */
@@ -293,11 +294,28 @@ public class FailedGameTest
         assertQuitsWithoutException("quit-while-updating,start-again");
     }
 
-    /** A dialog that the save shows takes the focus from the window, and gives it back. */
+    /** A listener of the game's own may do so, on the window's thread. */
     @Test
-    public void aGameThatPausesWithoutFocusFinishesItsSaveWhenItsWindowCloses() throws Exception
+    public void aGameThatIsPausedWhileItSavesFinishesTheSaveWhenItsWindowCloses() throws Exception
     {
-        assertQuitsWithoutException("quit,window-closes-in-save,focus-changes");
+        assertQuitsWithoutException("quit,window-closes-in-save,paused-in-save");
+    }
+
+    /** The thread that saves holds that lock all the while. */
+    @Test
+    public void aGameWhoseFocusHooksNeedItsLockFinishesASaveThatNeedsTheWindow() throws Exception
+    {
+        assertQuitsWithoutException("quit,focus-changes-in-save,save-needs-window");
+    }
+
+    /** The last update holds that lock when the hook begins. The hook then ends before the save begins. */
+    @Test
+    public void aGameThatQuitsWhileAFocusHookNeedsItsLockFinishesASaveThatNeedsTheWindow() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "quit,quit-locked,focus-changes-before-quit,save-needs-window");
+        assertTrue(log, log.contains(SAVED));
+        assertTrue(log, log.contains(FOCUS_LOST));
+        assertTrue(log, log.indexOf(FOCUS_LOST) < log.indexOf(SAVED));
     }
 
     @Test
@@ -349,6 +367,7 @@ public class FailedGameTest
     private static final int UPDATED = 42;
     private static final String SAVED = "progress saved";
     private static final String CLOSING = "window closing";
+    private static final String FOCUS_LOST = "window lost its focus";
     private static final String REPORTED = "crash reported";
     private static final String LATE = "quit a second late";
 
@@ -389,6 +408,7 @@ public class FailedGameTest
         private final CompletableFuture<Thread> inFrame = new CompletableFuture<>();
         private final CompletableFuture<Void> quitting = new CompletableFuture<>();
         private final CompletableFuture<Void> clicked = new CompletableFuture<>();
+        private final CompletableFuture<Void> losingFocus = new CompletableFuture<>();
         private StringBuilder scene = new StringBuilder("village");
         private long exitedAt;
         private int updates;
@@ -455,10 +475,10 @@ public class FailedGameTest
                 {
                     game.clickClose();
                 }
-                if (failures.contains("focus-changes"))
+                if (failures.contains("paused-in-save"))
                 {
-                    game.windowEvents.onWindowFocusLost();
-                    game.windowEvents.onWindowFocusGained();
+                    EventQueue.invokeLater(game::pause);
+                    EventQueue.invokeLater(game::resume);
                 }
                 game.clicked.complete(null);
                 return;
@@ -620,13 +640,19 @@ public class FailedGameTest
         @Override
         public void onWindowFocusLost()
         {
-            pause();
+            losingFocus.complete(null);
+            goToBackground();
+        }
+
+        private synchronized void goToBackground()
+        {
+            System.out.println(FOCUS_LOST);
         }
 
         @Override
-        public void onWindowFocusGained()
+        public synchronized void onWindowFocusGained()
         {
-            resume();
+            scene.append(" in front");
         }
 
         @Override
@@ -660,6 +686,11 @@ public class FailedGameTest
             if (failures.contains("window-closes-in-save"))
             {
                 clicked.join();
+            }
+            if (failures.contains("focus-changes-in-save"))
+            {
+                windowEvents.onWindowFocusLost();
+                windowEvents.onWindowFocusGained();
             }
             if (failures.contains("long-save"))
             {
@@ -719,6 +750,11 @@ public class FailedGameTest
             {
                 new Thread(this::shutdown).start();
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+            }
+            if (failures.contains("focus-changes-before-quit"))
+            {
+                windowEvents.onWindowFocusLost();
+                losingFocus.join();
             }
             shutdown();
         }

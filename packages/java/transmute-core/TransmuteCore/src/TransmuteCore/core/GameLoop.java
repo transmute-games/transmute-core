@@ -333,7 +333,15 @@ public class GameLoop implements Runnable
      */
     boolean isFrameUnderWayElsewhere()
     {
-        Thread thread = frameThread;
+        return isUnderWayElsewhere(frameThread);
+    }
+    
+    /**
+     * @param thread The thread inside a method of the game, null if none is
+     * @return Whether that is another thread and the method can still end
+     */
+    static boolean isUnderWayElsewhere(Thread thread)
+    {
         return thread != null && thread != Thread.currentThread() && !hasCalledExit(thread);
     }
     
