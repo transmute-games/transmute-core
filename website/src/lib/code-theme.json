@@ -1,0 +1,59 @@
+{
+  "name": "transmute",
+  "colors": {
+    "editor.foreground": "var(--ink)",
+    "editor.background": "transparent"
+  },
+  "tokenColors": [
+    {
+      "scope": ["comment", "punctuation.definition.comment"],
+      "settings": { "foreground": "var(--muted)" }
+    },
+    {
+      "scope": ["keyword", "storage", "variable.language"],
+      "settings": { "foreground": "var(--accent)" }
+    },
+    {
+      "scope": [
+        "entity.name.type",
+        "entity.other.inherited-class",
+        "punctuation.definition.annotation",
+        "storage.type.annotation",
+        "storage.type.built-in",
+        "storage.type.generic",
+        "storage.type.java",
+        "storage.type.object",
+        "storage.type.primitive",
+        "support.class",
+        "support.type"
+      ],
+      "settings": { "foreground": "var(--code-type)" }
+    },
+    {
+      "scope": [
+        "entity.name.command",
+        "entity.name.function",
+        "meta.function-call.generic",
+        "support.function"
+      ],
+      "settings": { "foreground": "var(--code-function)" }
+    },
+    {
+      "scope": ["constant", "string"],
+      "settings": { "foreground": "var(--code-literal)" }
+    },
+    {
+      "name": "Shell arguments and template expressions are not text",
+      "scope": ["string.unquoted.argument", "meta.template.expression"],
+      "settings": { "foreground": "var(--ink)" }
+    },
+    {
+      "name": "The INI grammar reads .properties, where a semicolon starts no comment",
+      "scope": [
+        "comment.line.semicolon.ini",
+        "comment.line.semicolon.ini punctuation.definition.comment"
+      ],
+      "settings": { "foreground": "var(--ink)" }
+    }
+  ]
+}

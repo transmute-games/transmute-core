@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
+import { bundledLanguages } from "../website/node_modules/shiki";
 import { docs, docUrl } from "../website/src/lib/docs";
 
 test("primary flow, search recovery, and theme", async ({ page }) => {
@@ -113,6 +115,52 @@ test("all documentation, internal links, assets, and missing routes resolve", as
     expect((await request.get(url)).status(), url).toBe(200);
   expect((await request.get("/not-a-page")).status()).toBe(404);
 });
+
+// Intent: code on every docs page is highlighted and readable in both themes.
+for (const doc of docs) {
+  test(`${docUrl(doc.slug)} highlights its code readably in both themes`, async ({
+    page,
+  }) => {
+    const blocks = [
+      ...readFileSync(`docs/${doc.file}`, "utf8").matchAll(
+        /^```(\S*).*\n([\s\S]*?)\n```$/gm,
+      ),
+    ]
+      .filter(([, language]) => language !== "mermaid")
+      .map(([, language, code]) => ({
+        code,
+        highlighted: Object.hasOwn(bundledLanguages, language.toLowerCase()),
+      }));
+    await page.goto(docUrl(doc.slug));
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light")
+        await page.getByRole("button", { name: "Toggle theme" }).click();
+      await expect(page.locator(".docs-shell")).toHaveAttribute(
+        "data-theme",
+        theme,
+      );
+      const shown = await page
+        .locator(".code-block > :not(figure) pre")
+        .evaluateAll((elements) =>
+          elements.map((element) => ({
+            code: element.textContent,
+            highlighted: [...element.querySelectorAll("span")].some(
+              (span) =>
+                getComputedStyle(span).color !==
+                getComputedStyle(element).color,
+            ),
+          })),
+        );
+      expect(shown).toEqual(blocks);
+      if (!blocks.length) continue;
+      const contrast = await new AxeBuilder({ page })
+        .include(".code-block")
+        .withRules("color-contrast")
+        .analyze();
+      expect(contrast.violations).toEqual([]);
+    }
+  });
+}
 
 test("brand swatches copy with feedback and downloads resolve", async ({
   page,

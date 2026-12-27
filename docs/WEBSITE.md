@@ -18,6 +18,8 @@ Open `http://localhost:3004`. Alternatively, use `flox services start website` a
 
 Edit the Markdown under `docs/`. `website/src/lib/docs.ts` maps files to routes. The build copies downloadable Markdown and renders Mermaid diagrams to SVG; no Mermaid runtime is shipped to visitors. Relative Markdown links resolve to website routes where available and GitHub otherwise.
 
+The build also highlights code blocks with [Shiki](https://shiki.style), so no highlighter is shipped to visitors. Name the language after the opening fence, such as `java`, `python`, `javascript`, `typescript`, `c`, `bash` or `properties`; any [language Shiki bundles](https://shiki.style/languages) works. A block marked `text`, or with an unknown or missing language, shows as plain code. `website/src/lib/code-theme.json` maps syntax to the color variables that `website/src/styles/docs.css` sets for the dark and the light theme.
+
 Brand assets live in `assets/` and `website/public/`. The build copies shared assets from `assets/` to the public directory. The social image is a 1200 × 630 PNG; SVG is retained for editing. Run `bun scripts/generate-brand.ts` to regenerate both social images from the controller mark and the shared pixel-wave background in `assets/og-background.svg`. The background is kept separate from typography and decorative tiles so layout changes preserve its exact texture. Fonts are self-hosted with their license notices. No analytics, forms, or third-party tracking are included.
 
 ## Verify and preview
@@ -29,7 +31,7 @@ bun run --cwd website start
 
 The Bellows `local` profile runs `scripts/check.sh web` as its `web` check, so a website change is verified there before merging.
 
-The production export is `website/out/`. Browser tests use a separate static preview on port 3005 and check links, navigation, search, themes, mobile reflow, and accessibility. The live development server can remain on port 3004.
+The production export is `website/out/`. Browser tests use a separate static preview on port 3005 and check links, navigation, search, themes, code highlighting, mobile reflow, and accessibility. The live development server can remain on port 3004.
 
 ## Hosting
 
