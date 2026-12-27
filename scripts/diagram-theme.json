@@ -1,0 +1,22 @@
+{
+  "light": {
+    "primaryColor": "#f2f5ef",
+    "primaryTextColor": "#242724",
+    "primaryBorderColor": "#526447",
+    "lineColor": "#656b63",
+    "secondaryColor": "#eceee5",
+    "tertiaryColor": "#ffffff",
+    "textColor": "#242724",
+    "edgeLabelBackground": "#ffffff"
+  },
+  "dark": {
+    "primaryColor": "#181b18",
+    "primaryTextColor": "#eeeeee",
+    "primaryBorderColor": "#a3c48a",
+    "lineColor": "#a0a39f",
+    "secondaryColor": "#242624",
+    "tertiaryColor": "#080908",
+    "textColor": "#eeeeee",
+    "edgeLabelBackground": "#080908"
+  }
+}

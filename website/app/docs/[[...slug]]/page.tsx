@@ -7,7 +7,9 @@ import remarkGfm from "remark-gfm";
 import { Code } from "@/components/Code";
 import { DocsLayout } from "@/components/DocsLayout";
 import { docs, docUrl, headingId, repo } from "@/lib/docs";
+import { firstParagraph } from "@/lib/plain";
 import "@/styles/docs.css";
+import "@/styles/reader.css";
 
 type Props = { params: Promise<{ slug?: string[] }> };
 export const dynamicParams = false;
@@ -28,8 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { doc, markdown } = await getDoc(params);
   return {
     title: doc.title,
-    ...(process.env.SITE_URL ? { alternates: { canonical: docUrl(doc.slug) } } : {}),
-    description: markdown.split("\n\n")[1]?.slice(0, 160),
+    ...(process.env.SITE_URL
+      ? { alternates: { canonical: docUrl(doc.slug) } }
+      : {}),
+    description: firstParagraph(markdown),
   };
 }
 export default async function DocPage({ params }: Props) {

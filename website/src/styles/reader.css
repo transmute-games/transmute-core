@@ -1,0 +1,152 @@
+/* Reader tools: code copy, page menu, and the outline at narrow widths. */
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 6px 8px 0 20px;
+}
+.code-status {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: auto;
+}
+.code-copy {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--muted);
+}
+.code-block pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.docs-shell[data-theme="light"] .diagram-dark,
+.docs-shell[data-theme="dark"] .diagram-light {
+  display: none;
+}
+.diagram {
+  margin: 22px 0;
+  background: var(--sage);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.diagram img {
+  width: 100%;
+  height: auto;
+}
+.page-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+.page-menu-split {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.page-menu-split > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+}
+.page-menu-split > .page-menu-toggle {
+  border-left: 1px solid var(--line);
+  padding: 0 10px;
+}
+.page-menu-status {
+  font-size: 11px;
+  color: var(--muted);
+  min-height: 16px;
+}
+.page-menu-panel {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 30;
+  width: 240px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px #0006;
+}
+.page-menu-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.page-menu-panel li a,
+.page-menu-panel li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+}
+.page-menu-panel li a:hover,
+.page-menu-panel li button:hover,
+.page-menu-panel li a:focus-visible,
+.page-menu-panel li button:focus-visible {
+  background: var(--sage);
+}
+.prose .page-menu-group {
+  margin: 8px 10px 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.docs-toc-inline {
+  display: none;
+  margin: 0 0 28px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.docs-toc-inline summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--ink);
+}
+.docs-toc-inline nav {
+  display: grid;
+  padding-bottom: 12px;
+}
+.docs-toc-inline a {
+  padding: 7px 0;
+  color: var(--muted);
+}
+.docs-toc a[aria-current],
+.docs-toc-inline a[aria-current] {
+  color: var(--ink);
+}
+@media (max-width: 1200px) {
+  .docs-toc-inline {
+    display: block;
+  }
+}
+/* The search dialog is light in both themes, so its highlight uses fixed colors. */
+.search-result-copy mark {
+  background: #e4ead6;
+  color: #242724;
+}

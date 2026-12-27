@@ -113,6 +113,8 @@ export const docs = [
     group: "Resources",
   },
 ];
+export const siteSummary =
+  "A focused Java engine for 2D pixel games. Build worlds, draw every pixel, and verify your game without a display.";
 export const repo = "https://github.com/transmute-games/transmute-core";
 export const docUrl = (slug: string) => `/docs${slug ? `/${slug}` : ""}`;
 export const headingId = (text: string) =>

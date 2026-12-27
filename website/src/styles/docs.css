@@ -148,15 +148,6 @@
   margin-top: 28px;
   padding-top: 16px;
 }
-.copy-markdown {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  text-align: left;
-  color: var(--muted);
-  font-size: 12px;
-}
 .doc-pagination {
   display: flex;
   gap: 20px;
@@ -186,18 +177,6 @@
 .doc-source {
   font-size: 11px;
   margin-top: 24px;
-}
-.diagram {
-  margin: 0;
-  background: #f7f7f2;
-  color: #292b25;
-  padding: 16px;
-  min-width: 280px;
-}
-.diagram img {
-  width: 100%;
-  max-height: 500px;
-  object-fit: contain;
 }
 .diagram details {
   font-size: 11px;
