@@ -28,7 +28,8 @@ import static org.junit.Assert.assertTrue;
  * that quits with shutdown() ends without an exception from an update() or render() that was still running, and saves
  * first. It may also call shutdown() inside its own update() or render() and go on to look up a loaded picture by name
  * there. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits
- * it, but only after an onShutdown() that is still saving.
+ * it, but only after an onShutdown() that is still saving. That save may need the window's thread, as a dialog does, also
+ * when onWindowClosing() calls shutdown() itself.
  * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
  * without a display, so a game here reports its closing window to the engine itself.
  */
@@ -224,6 +225,36 @@ public class FailedGameTest
         assertEquals(log, 1, log.lines().filter(line -> line.contains("Exception in onWindowClosing()")).count());
     }
 
+    @Test
+    public void aGameWhoseClosingWindowQuitsItTooFinishesASaveThatNeedsTheWindow() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save,closing-quits");
+    }
+
+    /** Java stops the window's thread after an idle second when no window is left. Here there never was one. */
+    @Test
+    public void aGameWhoseWindowIsGoneWhileItSavesFinishesALongSave() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save,long-save");
+    }
+
+    /** What onWindowClosing() does after shutdown() fails here, so exit code 1 tells that it was not cut off. */
+    @Test
+    public void aGameWhoseClosingWindowQuitsItTooIgnoresASecondClick() throws Exception
+    {
+        String log = logOfGameEndingWith(1,
+            "quit,window-closes-in-save,window-closes-again,closing-quits,onWindowClosing");
+        assertTrue(log, log.contains(SAVED));
+        assertEquals(log, 1, log.lines().filter(line -> line.contains(CLOSING)).count());
+    }
+
+    /** The other thread needs the lock of that method once the last frame is over. */
+    @Test
+    public void aGameWhoseClosingWindowQuitsItInASynchronizedMethodSaves() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,window-closes-too,quit-locked");
+    }
+
     /** A dialog that the save shows takes the focus from the window, and gives it back. */
     @Test
     public void aGameThatPausesWithoutFocusFinishesItsSaveWhenItsWindowCloses() throws Exception
@@ -279,6 +310,7 @@ public class FailedGameTest
 
     private static final int UPDATED = 42;
     private static final String SAVED = "progress saved";
+    private static final String CLOSING = "window closing";
     private static final String REPORTED = "crash reported";
     private static final String LATE = "quit a second late";
 
@@ -542,11 +574,16 @@ public class FailedGameTest
         @Override
         public void onWindowClosing()
         {
-            failIn("onWindowClosing");
-            if (failures.contains("window-closes-too"))
+            System.out.println(CLOSING);
+            if (failures.contains("quit-locked"))
+            {
+                quitLocked();
+            }
+            else if (!Collections.disjoint(failures, List.of("window-closes-too", "closing-quits")))
             {
                 shutdown();
             }
+            failIn("onWindowClosing");
         }
 
         @Override
@@ -558,6 +595,10 @@ public class FailedGameTest
                 clicked.join();
                 // As a dialog does. The window's thread comes to this only after its events, if they let it go on.
                 runOnWindowThread(() -> { });
+            }
+            if (failures.contains("long-save"))
+            {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(2500));
             }
             failIn("onShutdown");
             if (failures.contains("last-frame"))
@@ -583,11 +624,11 @@ public class FailedGameTest
         /** As Java's window code does it: all on the event dispatch thread. */
         private void clickClose()
         {
-            EventQueue.invokeLater(() ->
+            EventQueue.invokeLater(() -> gameWindow.handleClosing(() ->
             {
                 windowEvents.onWindowClosing();
                 System.exit(0);
-            });
+            }));
         }
 
         private synchronized void quitLocked()
@@ -632,6 +673,8 @@ public class FailedGameTest
         {
             super("RPG Example", 320, 240, 1);
             new Thread(closed::join).start();
+            // Behind a real window that thread already runs. Its slow start would let a save end before a click.
+            runOnWindowThread(() -> { });
         }
 
         /** Another thread waits for that one, as in java.awt.Window.dispose(). */
