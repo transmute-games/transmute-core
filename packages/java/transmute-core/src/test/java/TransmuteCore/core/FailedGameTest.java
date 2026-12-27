@@ -255,6 +255,26 @@ public class FailedGameTest
         assertQuitsWithoutException("quit-while-updating,window-closes-too,quit-locked");
     }
 
+    /** The save runs on the window's thread then, where it can show a dialog. */
+    @Test
+    public void aGameThatAnotherThreadQuitsWhileItsClosingWindowHoldsItsLockSaves() throws Exception
+    {
+        assertQuitsWithoutException("window-closes,quit-locked,quit-meanwhile");
+    }
+
+    /** Java's event loops handle nothing on an interrupted thread. */
+    @Test
+    public void aGameWhoseWindowThreadIsInterruptedFinishesASaveThatNeedsTheWindow() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save,closing-quits,interrupted");
+    }
+
+    @Test
+    public void aGameThatIsStartedAgainWhileItQuitsEnds() throws Exception
+    {
+        assertQuitsWithoutException("quit-while-updating,start-again");
+    }
+
     /** A dialog that the save shows takes the focus from the window, and gives it back. */
     @Test
     public void aGameThatPausesWithoutFocusFinishesItsSaveWhenItsWindowCloses() throws Exception
@@ -424,6 +444,14 @@ public class FailedGameTest
                 game.inFrame.join();
                 game.clickClose();
             }
+            if (failures.contains("start-again"))
+            {
+                game.inFrame.join();
+                new Thread(game::shutdown).start();
+                game.waitUntilStopped();
+                game.start();
+                return;
+            }
             if (!Collections.disjoint(failures,
                 List.of("last-frame", "quit-while-drawing", "quit-while-updating", "draw-waits-for-quit")))
             {
@@ -575,6 +603,10 @@ public class FailedGameTest
         public void onWindowClosing()
         {
             System.out.println(CLOSING);
+            if (failures.contains("interrupted"))
+            {
+                Thread.currentThread().interrupt();
+            }
             if (failures.contains("quit-locked"))
             {
                 quitLocked();
@@ -593,6 +625,10 @@ public class FailedGameTest
             if (failures.contains("window-closes-in-save"))
             {
                 clicked.join();
+            }
+            if (!Collections.disjoint(failures, List.of("window-closes-in-save", "quit-meanwhile"))
+                && !EventQueue.isDispatchThread())
+            {
                 // As a dialog does. The window's thread comes to this only after its events, if they let it go on.
                 runOnWindowThread(() -> { });
             }
@@ -633,6 +669,11 @@ public class FailedGameTest
 
         private synchronized void quitLocked()
         {
+            if (failures.contains("quit-meanwhile"))
+            {
+                new Thread(this::shutdown).start();
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+            }
             shutdown();
         }
 

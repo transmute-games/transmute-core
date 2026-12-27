@@ -209,7 +209,12 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     public synchronized void start()
     {
-        if (gameLoop.isRunning()) return;
+        synchronized (quittingLock)
+        {
+            // shutdown() lets go of this object's lock while it waits for a frame. A loop that starts then would go on
+            // during onShutdown().
+            if (waitingForFrame || gameLoop.isRunning()) return;
+        }
         gameLoop.start(gameConfig.getTitle() + " " + gameConfig.getVersion());
     }
 
@@ -279,7 +284,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * <p>
      * Called on the event dispatch thread while another thread quits the game, for example in
      * {@link #onWindowClosing()}, this returns after {@link #onShutdown()} has. It handles the window's events until
-     * then, so {@link #onShutdown()} may show a dialog.
+     * then, so {@link #onShutdown()} may show a dialog. It cannot do so in a synchronized method of the game, because
+     * the other thread needs the lock of that method.
      * <p>
      * An {@link #update} or {@link #render} that calls this itself can still look up its loaded assets by name until
      * it ends.
@@ -307,30 +313,24 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private Throwable quit()
     {
-        // Not under this object's lock, which another thread that quits the game holds during onShutdown().
-        if (beginQuitting(true)) return endGame();
-        waitForOtherQuit();
-        return null;
-    }
-
-    /**
-     * The caller of {@link #shutdown()} may end the program next, so this returns only after the call that quits the
-     * game has called {@link #onShutdown()}.
-     */
-    private void waitForOtherQuit()
-    {
-        // A synchronized method of the game that called shutdown() holds this object's lock. The other thread may
-        // still need it, and gets it only from waitWhile(). A game without a window does not load Java's window code
-        // just to ask for the current thread, which could fail in a program that is ending.
+        // A game without a window does not load Java's window code just to ask for the current thread, which could fail
+        // in a program that is ending.
         if (gameWindow != null && EventQueue.isDispatchThread() && !Thread.holdsLock(this))
         {
+            // Not under this object's lock, which another thread that quits the game holds during onShutdown().
+            if (beginQuitting(true)) return endGame();
             waitUntilSaved();
-            return;
+            return null;
         }
+        // Any other thread begins only under that lock. A synchronized method of the game that is about to quit it on
+        // the window's thread then does so there, where onShutdown() can show a dialog.
         synchronized (this)
         {
-            // The frame that the other call waits for must not wait for it in turn.
+            if (beginQuitting(true)) return endGame();
+            // The caller may end the program next, so this returns only after the call that quits the game has
+            // called onShutdown(). The frame that call waits for must not wait for it in turn.
             waitWhile(() -> waitingForFrame && !gameLoop.isInFrame());
+            return null;
         }
     }
 
@@ -490,15 +490,19 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             // On this very thread, onShutdown() cannot go on before this returns.
             if (quittingThread == null || quittingThread == Thread.currentThread()) return;
         }
+        boolean interrupted = false;
         // Java ends such a loop after an idle second if the game has disposed of its window, so one may not be enough.
         while (!saved.isDone())
         {
+            // On an interrupted thread the loop would end at once, without handling any event.
+            interrupted |= Thread.interrupted();
             // Handles the window's events meanwhile, because onShutdown() may need them, for example to show a dialog.
             SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
             // Queued, so that the loop cannot be told to end before it has begun.
             saved.thenRun(() -> EventQueue.invokeLater(events::exit));
             events.enter();
         }
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
     /**
