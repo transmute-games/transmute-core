@@ -109,6 +109,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         if (!config.isHeadless()) {
             gameWindow = new GameWindow(config.getTitle(), config.getWidth(), config.getHeight(), config.getScale());
             gameWindow.setWindowEventCallbacks(windowEvents);
+            gameWindow.setClosingGate(this::closeOnceSaved);
             gameWindow.createWindow(config);
             input = new Input(gameWindow.getCanvas(), config.getScale());
         } else {
@@ -280,12 +281,13 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
      * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window. Unless the
      * event dispatch thread quits the game, this may return just before the window is gone. If the player closes the
-     * window meanwhile, the program ends as soon as {@link #onShutdown()} has returned.
+     * window meanwhile, {@link #onWindowClosing()} is called as soon as {@link #onShutdown()} has returned, and then the
+     * program ends.
      * <p>
-     * Called on the event dispatch thread while another thread quits the game, for example in
-     * {@link #onWindowClosing()}, this returns after {@link #onShutdown()} has. It handles the window's events until
-     * then, so {@link #onShutdown()} may show a dialog. It cannot do so in a synchronized method of the game, because
-     * the other thread needs the lock of that method.
+     * Called on the event dispatch thread while another thread quits the game, for example in an
+     * {@link #onWindowClosing()} that already ran when that thread began, this returns after {@link #onShutdown()} has.
+     * It handles the window's events until then, so {@link #onShutdown()} may show a dialog. It cannot do so in a
+     * synchronized method of the game, because the other thread needs the lock of that method.
      * <p>
      * An {@link #update} or {@link #render} that calls this itself can still look up its loaded assets by name until
      * it ends.
@@ -468,12 +470,35 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     }
 
     /**
+     * Handles a click on the close button, on the event dispatch thread. While the game quits, the click waits for
+     * {@link #onShutdown()}, and that thread goes on with other events. Handled at once, it would end the program in the
+     * middle of an {@link #onShutdown()} that handles events on that very thread. One on another thread may need that
+     * thread for a dialog, while an {@link #onWindowClosing()} there waits for this object's lock, which the other
+     * thread holds. After a failed {@link #onShutdown()} nothing handles the click, because the program ends with exit
+     * code 1.
+     * <p>
+     * Not private, because the tests have no window and pass the clicks on their stand-in to this.
+     */
+    void closeOnceSaved(Runnable closing)
+    {
+        boolean isQuitting;
+        synchronized (quittingLock)
+        {
+            isQuitting = quittingThread != null;
+        }
+        // Not run under that lock, because the game's onWindowClosing() may take any time.
+        if (isQuitting) saved.thenRun(() -> EventQueue.invokeLater(closing));
+        else closing.run();
+    }
+
+    /**
      * Runs on the event dispatch thread. Once this returns, the window ends the program with exit code 0. A game that
      * gave its window another close operation decides itself when it ends.
      */
     private void endClosing(boolean failed)
     {
         if (gameWindow != null && !gameWindow.endsProgram()) return;
+        // Another thread may have begun to quit the game while onWindowClosing() ran.
         waitUntilSaved();
         // With exit code 0 it would look as if the game had saved.
         if (failed) System.exit(1);

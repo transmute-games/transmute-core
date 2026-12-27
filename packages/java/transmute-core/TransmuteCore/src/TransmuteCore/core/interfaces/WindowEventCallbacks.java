@@ -61,9 +61,13 @@ public interface WindowEventCallbacks
      * This is not called if the user closes the window before {@code init()} and {@code onGameLoopStart()} have
      * finished, because the game may not have loaded its state yet. The window still closes.
      * <p>
-     * If another thread is quitting the game at that moment, the window stays open until {@code onShutdown()} has
-     * returned, and then closes. That is also so if this calls {@code shutdown()} itself, which then returns once
-     * {@code onShutdown()} has. Clicking the close button again meanwhile has no effect.
+     * If the game is quitting at that moment, the window stays open until {@code onShutdown()} has returned. This is
+     * called after that, when the window may already be gone. It is not called if {@code onShutdown()} throws, or if a
+     * failed {@code update()} or {@code render()} ends the game. Clicking the close button again meanwhile has no effect.
+     * <p>
+     * If another thread begins to quit the game while this runs, the window also stays open until {@code onShutdown()}
+     * has returned. If this then calls {@code shutdown()} itself, that returns once {@code onShutdown()} has. Do not
+     * call it in a synchronized method of the game then, or an {@code onShutdown()} that shows a dialog never returns.
      * <p>
      * If this throws, the engine logs why, closes the window and ends the program with exit code 1, also with
      * {@code stopOnException(false)}. A window that the game gave another close operation keeps to that instead.

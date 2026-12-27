@@ -7,6 +7,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.awt.EventQueue;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
@@ -29,7 +31,7 @@ import static org.junit.Assert.assertTrue;
  * first. It may also call shutdown() inside its own update() or render() and go on to look up a loaded picture by name
  * there. One whose player closes the window ends, also while another thread or a shutdown hook of the program quits
  * it, but only after an onShutdown() that is still saving. That save may need the window's thread, as a dialog does, also
- * when onWindowClosing() calls shutdown() itself.
+ * when onWindowClosing() calls shutdown() itself or is a synchronized method, and it may run on that very thread.
  * Each game is its own program, started the way a player starts it. They have no window, because the engine's tests run
  * without a display, so a game here reports its closing window to the engine itself.
  */
@@ -228,14 +230,30 @@ public class FailedGameTest
     @Test
     public void aGameWhoseClosingWindowQuitsItTooFinishesASaveThatNeedsTheWindow() throws Exception
     {
-        assertQuitsWithoutException("quit,window-closes-in-save,closing-quits");
+        assertQuitsWithoutException("window-closes,quit-while-closing,closing-quits,save-needs-window");
+    }
+
+    /** The thread that saves holds that lock all the while. */
+    @Test
+    public void aGameWhoseClosingWindowNeedsItsLockFinishesASaveThatNeedsTheWindow() throws Exception
+    {
+        assertQuitsWithoutException("quit,window-closes-in-save,quit-locked");
+    }
+
+    /** The click comes while onShutdown() handles events, as a dialog does there. The game is still told about it. */
+    @Test
+    public void aGameWhoseWindowClosesWhileItSavesOnTheWindowsThreadFinishesTheSave() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "quit-on-window-thread,window-closes-in-save");
+        assertTrue(log, log.contains(SAVED));
+        assertTrue(log, log.indexOf(SAVED) < log.indexOf(CLOSING));
     }
 
     /** Java stops the window's thread after an idle second when no window is left. Here there never was one. */
     @Test
     public void aGameWhoseWindowIsGoneWhileItSavesFinishesALongSave() throws Exception
     {
-        assertQuitsWithoutException("quit,window-closes-in-save,long-save");
+        assertQuitsWithoutException("window-closes,quit-while-closing,long-save,save-needs-window");
     }
 
     /** What onWindowClosing() does after shutdown() fails here, so exit code 1 tells that it was not cut off. */
@@ -243,7 +261,7 @@ public class FailedGameTest
     public void aGameWhoseClosingWindowQuitsItTooIgnoresASecondClick() throws Exception
     {
         String log = logOfGameEndingWith(1,
-            "quit,window-closes-in-save,window-closes-again,closing-quits,onWindowClosing");
+            "window-closes,window-closes-again,quit-while-closing,closing-quits,save-needs-window,onWindowClosing");
         assertTrue(log, log.contains(SAVED));
         assertEquals(log, 1, log.lines().filter(line -> line.contains(CLOSING)).count());
     }
@@ -252,7 +270,7 @@ public class FailedGameTest
     @Test
     public void aGameWhoseClosingWindowQuitsItInASynchronizedMethodSaves() throws Exception
     {
-        assertQuitsWithoutException("quit-while-updating,window-closes-too,quit-locked");
+        assertQuitsWithoutException("quit-while-updating,window-closes,quit-while-closing,quit-locked");
     }
 
     /** The save runs on the window's thread then, where it can show a dialog. */
@@ -266,7 +284,7 @@ public class FailedGameTest
     @Test
     public void aGameWhoseWindowThreadIsInterruptedFinishesASaveThatNeedsTheWindow() throws Exception
     {
-        assertQuitsWithoutException("quit,window-closes-in-save,closing-quits,interrupted");
+        assertQuitsWithoutException("window-closes,quit-while-closing,closing-quits,save-needs-window,interrupted");
     }
 
     @Test
@@ -384,6 +402,7 @@ public class FailedGameTest
                 "window-closes-in-save")))
             {
                 gameWindow = new StandInWindow();
+                gameWindow.setClosingGate(this::closeOnceSaved);
             }
         }
 
@@ -423,6 +442,11 @@ public class FailedGameTest
                 game.clickClose();
                 return;
             }
+            if (failures.contains("quit-on-window-thread"))
+            {
+                game.inFrame.join();
+                EventQueue.invokeLater(game::shutdown);
+            }
             if (failures.contains("window-closes-in-save"))
             {
                 game.quitting.join();
@@ -443,6 +467,11 @@ public class FailedGameTest
             {
                 game.inFrame.join();
                 game.clickClose();
+                if (failures.contains("window-closes-again"))
+                {
+                    game.clickClose();
+                }
+                return;
             }
             if (failures.contains("start-again"))
             {
@@ -548,7 +577,8 @@ public class FailedGameTest
                 quitting.join();
                 failIn("last-frame");
             }
-            if (!failures.contains("quit") && !Collections.disjoint(failures, List.of("onWindowClosing", "window-closes")))
+            if (!failures.contains("quit") && !Collections.disjoint(failures,
+                List.of("onWindowClosing", "window-closes", "quit-on-window-thread")))
             {
                 inFrame.complete(Thread.currentThread());
                 return;
@@ -607,6 +637,11 @@ public class FailedGameTest
             {
                 Thread.currentThread().interrupt();
             }
+            if (failures.contains("quit-while-closing"))
+            {
+                new Thread(this::shutdown).start();
+                waitUntilStopped();
+            }
             if (failures.contains("quit-locked"))
             {
                 quitLocked();
@@ -626,15 +661,13 @@ public class FailedGameTest
             {
                 clicked.join();
             }
-            if (!Collections.disjoint(failures, List.of("window-closes-in-save", "quit-meanwhile"))
-                && !EventQueue.isDispatchThread())
-            {
-                // As a dialog does. The window's thread comes to this only after its events, if they let it go on.
-                runOnWindowThread(() -> { });
-            }
             if (failures.contains("long-save"))
             {
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(2500));
+            }
+            if (!Collections.disjoint(failures, List.of("window-closes-in-save", "quit-meanwhile", "save-needs-window")))
+            {
+                handleWindowEvents();
             }
             failIn("onShutdown");
             if (failures.contains("last-frame"))
@@ -647,6 +680,19 @@ public class FailedGameTest
             }
             System.out.println(SAVED);
             scene = null;
+        }
+
+        /** As a dialog does. The window's thread comes to the end of this only after its events, if they let it go on. */
+        private static void handleWindowEvents()
+        {
+            if (!EventQueue.isDispatchThread())
+            {
+                runOnWindowThread(() -> { });
+                return;
+            }
+            SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+            EventQueue.invokeLater(events::exit);
+            events.enter();
         }
 
         private static void lookUpPicture(Manager manager)
