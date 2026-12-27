@@ -89,6 +89,10 @@ public interface LifecycleCallbacks
      * exception in {@code update()} or {@code render()} ends the game, so the game's state may be only partly
      * updated. It does not run when the game fails to start.
      * <p>
+     * It does not run either if the game quits before {@code init()} and {@code onGameLoopStart()} have finished, because
+     * the game may not have loaded its state yet. The window still closes. With {@code stopOnException(false)} a game
+     * goes on after a failed {@code init()}, and this runs when it quits, so such a game saves only what it has loaded.
+     * <p>
      * If the player closes the window while this runs, the program ends only after this has returned. Until then the
      * window stays open, so this should always come to an end.
      * <p>

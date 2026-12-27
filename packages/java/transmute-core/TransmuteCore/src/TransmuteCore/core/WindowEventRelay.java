@@ -40,6 +40,14 @@ final class WindowEventRelay implements WindowEventCallbacks
         gameReady.complete(null);
     }
 
+    /**
+     * @return Whether {@code init()} and {@code onGameLoopStart()} are done, so that the game may have progress to save
+     */
+    boolean isGameReady()
+    {
+        return gameReady.isDone();
+    }
+
     @Override
     public void onWindowFocusLost()
     {
@@ -57,7 +65,7 @@ final class WindowEventRelay implements WindowEventCallbacks
     {
         // Not held back like the focus events, because the program ends right after this one. A game may save its
         // progress in this hook, and until it is ready it may not have loaded any.
-        boolean failed = gameReady.isDone() && !passOnClosing();
+        boolean failed = isGameReady() && !passOnClosing();
         closing.accept(failed);
     }
 
