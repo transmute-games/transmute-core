@@ -50,6 +50,27 @@ Once the game quits, your `onWindowFocusLost()` and `onWindowFocusGained()` are 
 
 Another thread may also begin to quit the game while your `onWindowClosing()` is already running. If `onWindowClosing()` then calls `shutdown()`, do that outside of the `synchronized` methods of your game. `shutdown()` waits for the `onShutdown()` of the other thread there, and the dialogs of that method keep working. In a `synchronized` method they freeze, and the game does not end.
 
+To save also when the player stops the program with Ctrl+C, call `shutdown()` from a shutdown hook:
+
+```java
+MyGame game = new MyGame(config);
+Runtime.getRuntime().addShutdownHook(new Thread(game::shutdown));
+game.start();
+```
+
+Such a hook also calls `onShutdown()` when the player stops the program or closes the window while `init()` is still loading. Save only once `init()` is done, or the game replaces the player's progress with values it has not loaded yet:
+
+```java
+private volatile boolean loaded; // The last line of init() sets this to true.
+
+@Override
+public void onShutdown() {
+    if (loaded) saveProgress();
+}
+```
+
+If the player closes the window of such a game, the hook also calls `onShutdown()`, which may show a dialog there too. To quit the game yourself in a window hook or a listener, such as one for the Escape key, call `shutdown()` instead of `System.exit()`. `System.exit()` keeps the window's own thread waiting for the shutdown hook, so a dialog in `onShutdown()` freezes and the game does not end.
+
 A game that implements `onWindowClosing()` can also save its progress there when the player closes the window. If the player closes the window while the game is still loading, before `init()` and `onGameLoopStart()` are done, the game ends without that call, for the same reason. If `onWindowClosing()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`.
 
 ## Services

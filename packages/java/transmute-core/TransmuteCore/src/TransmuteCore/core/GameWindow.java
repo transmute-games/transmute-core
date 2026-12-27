@@ -8,10 +8,14 @@ import java.awt.Canvas;
 import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.Graphics;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowFocusListener;
+import java.awt.event.WindowListener;
 import java.awt.image.BufferStrategy;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import javax.swing.JFrame;
@@ -87,10 +91,33 @@ public class GameWindow implements IGameWindow
             {
                 if (event.getID() == WindowEvent.WINDOW_CLOSING)
                 {
-                    handleClosing(() -> super.processWindowEvent(event));
+                    handleClosing(() -> processClosing(event));
                     return;
                 }
                 super.processWindowEvent(event);
+            }
+
+            private void processClosing(WindowEvent event)
+            {
+                // Java calls the listeners in the order they were added. The game may have its own on this window, which
+                // must run before the program ends and may still choose another close operation.
+                WindowListener last = new WindowAdapter()
+                {
+                    @Override
+                    public void windowClosing(WindowEvent e)
+                    {
+                        afterClosingListeners();
+                    }
+                };
+                addWindowListener(last);
+                try
+                {
+                    super.processWindowEvent(event);
+                }
+                finally
+                {
+                    removeWindowListener(last);
+                }
             }
         };
         Dimension wDimension = new Dimension(windowWidth * windowScale, windowHeight * windowScale);
@@ -175,7 +202,7 @@ public class GameWindow implements IGameWindow
      * Java ends the program after each click, so the later one would cut off what the game does after that wait. A
      * game may not expect {@code onWindowClosing()} twice either.
      *
-     * @param javasHandling What Java does for a click: it calls the window's listeners, then ends the program
+     * @param javasHandling What Java does for a click: it calls the window's listeners, the last of which ends the program
      */
     void handleClosing(Runnable javasHandling)
     {
@@ -195,7 +222,46 @@ public class GameWindow implements IGameWindow
     }
 
     /**
-     * @return Whether Java ends the program when the player closes this window
+     * Comes before what Java's window code does next for a click on the close button, which is to end the program on the
+     * event dispatch thread. Returns only if the game gave its window another close operation.
+     */
+    void afterClosingListeners()
+    {
+        if (endsProgram()) endProgram(0);
+    }
+
+    /**
+     * Ends the program from another thread, because {@code System.exit()} waits for the program's shutdown hooks. One of
+     * them may quit the game, whose {@code onShutdown()} may show a dialog, and that needs the event dispatch thread.
+     * Never returns.
+     */
+    static void endProgram(int exitCode)
+    {
+        new Thread(() -> System.exit(exitCode)).start();
+        handleEventsUntil(new CompletableFuture<>());
+    }
+
+    /**
+     * Keeps the window's events and dialogs going while the event dispatch thread waits.
+     */
+    static void handleEventsUntil(CompletableFuture<?> done)
+    {
+        boolean interrupted = false;
+        // Java ends such a loop after an idle second if the game has disposed of its window, so one may not be enough.
+        while (!done.isDone())
+        {
+            // On an interrupted thread the loop would end at once, without handling any event.
+            interrupted |= Thread.interrupted();
+            SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+            // Queued, so that the loop cannot be told to end before it has begun.
+            done.thenRun(() -> EventQueue.invokeLater(events::exit));
+            events.enter();
+        }
+        if (interrupted) Thread.currentThread().interrupt();
+    }
+
+    /**
+     * @return Whether the program ends when the player closes this window
      */
     boolean endsProgram()
     {

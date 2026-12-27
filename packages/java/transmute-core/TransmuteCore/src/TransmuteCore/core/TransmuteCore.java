@@ -14,8 +14,6 @@ import TransmuteCore.util.Util;
 import TransmuteCore.assets.AssetManager;
 
 import java.awt.EventQueue;
-import java.awt.SecondaryLoop;
-import java.awt.Toolkit;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -290,6 +288,12 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * It handles the window's events until then, so {@link #onShutdown()} may show a dialog. It cannot do so in a
      * synchronized method of the game, because the other thread needs the lock of that method.
      * <p>
+     * A shutdown hook of the program may call this too, so that a game also saves when Ctrl+C ends it. That may happen
+     * before {@link #init()} is done, so {@link #onShutdown()} saves only what the game has loaded by then. If the player
+     * closes the window of such a game, {@link #onShutdown()} may still show a dialog. It cannot do so if the game itself
+     * calls {@code System.exit()} on the event dispatch thread, for example in {@link #onWindowClosing()}, because that
+     * thread then waits for the hook. Call this there instead.
+     * <p>
      * An {@link #update} or {@link #render} that calls this itself can still look up its loaded assets by name until
      * it ends.
      * <p>
@@ -475,7 +479,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * Calls {@link #onWindowFocusLost()} or {@link #onWindowFocusGained()} on the event dispatch thread, but not once
      * the game quits. An {@link #onShutdown()} on another thread that shows a dialog takes the focus from the window, and
      * needs this thread to draw the dialog. A hook that waited here for this object's lock, which that other thread
-     * holds, would freeze both.
+     * holds, would freeze both. After a click on the close button has ended the program, this thread only keeps events
+     * going for a shutdown hook that may quit the game, so no hook begins then either.
      */
     private void callFocusHook(Runnable hook)
     {
@@ -484,7 +489,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         synchronized (quittingLock)
         {
             // Both in one step, or a thread that begins to quit the game in between would not wait for this hook.
-            if (quittingThread != null) return;
+            if (quittingThread != null || GameLoop.hasCalledExit(Thread.currentThread())) return;
             focusHookThread = Thread.currentThread();
         }
         try
@@ -529,7 +534,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         // Another thread may have begun to quit the game while onWindowClosing() ran.
         waitUntilSaved();
         // With exit code 0 it would look as if the game had saved.
-        if (failed) System.exit(1);
+        if (failed) GameWindow.endProgram(1);
     }
 
     /**
@@ -543,19 +548,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             // On this very thread, onShutdown() cannot go on before this returns.
             if (quittingThread == null || quittingThread == Thread.currentThread()) return;
         }
-        boolean interrupted = false;
-        // Java ends such a loop after an idle second if the game has disposed of its window, so one may not be enough.
-        while (!saved.isDone())
-        {
-            // On an interrupted thread the loop would end at once, without handling any event.
-            interrupted |= Thread.interrupted();
-            // Handles the window's events meanwhile, because onShutdown() may need them, for example to show a dialog.
-            SecondaryLoop events = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
-            // Queued, so that the loop cannot be told to end before it has begun.
-            saved.thenRun(() -> EventQueue.invokeLater(events::exit));
-            events.enter();
-        }
-        if (interrupted) Thread.currentThread().interrupt();
+        // Handles the window's events meanwhile, because onShutdown() may need them, for example to show a dialog.
+        GameWindow.handleEventsUntil(saved);
     }
 
     /**
