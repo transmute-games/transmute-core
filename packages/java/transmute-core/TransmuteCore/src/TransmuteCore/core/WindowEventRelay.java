@@ -15,18 +15,21 @@ final class WindowEventRelay implements WindowEventCallbacks
 {
     private final WindowEventCallbacks game;
     private final Consumer<Boolean> closing;
+    private final Consumer<Runnable> focusGate;
     private final CompletableFuture<Void> gameReady = new CompletableFuture<>();
     // Each focus event waits for the one before it. Events that all waited for gameReady would run newest first.
     private CompletableFuture<Void> lastFocusEvent = gameReady;
 
     /**
-     * @param closing Runs each time the window closes, before Java ends the program for it. Takes whether the
-     *                game's {@code onWindowClosing()} threw, for which the reason is logged by then
+     * @param closing   Runs each time the window closes, before Java ends the program for it. Takes whether the
+     *                  game's {@code onWindowClosing()} threw, for which the reason is logged by then
+     * @param focusGate Takes the game's hook for a focus event on the event dispatch thread, and calls it or leaves it out
      */
-    WindowEventRelay(WindowEventCallbacks game, Consumer<Boolean> closing)
+    WindowEventRelay(WindowEventCallbacks game, Consumer<Boolean> closing, Consumer<Runnable> focusGate)
     {
         this.game = game;
         this.closing = closing;
+        this.focusGate = focusGate;
     }
 
     /**
@@ -87,6 +90,6 @@ final class WindowEventRelay implements WindowEventCallbacks
     {
         // Queued, not called: the hook runs on the event dispatch thread even when the game thread completes
         // gameReady, and an exception in it reaches the terminal instead of ending the chain.
-        lastFocusEvent = lastFocusEvent.thenRun(() -> EventQueue.invokeLater(hook));
+        lastFocusEvent = lastFocusEvent.thenRun(() -> EventQueue.invokeLater(() -> focusGate.accept(hook)));
     }
 }

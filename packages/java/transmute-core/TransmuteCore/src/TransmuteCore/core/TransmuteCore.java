@@ -69,10 +69,11 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     private final Object managerLock = new Object(); //Lock for thread-safe Manager initialization
     
     // Not private: the tests have no window, so they report its events here.
-    final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endClosing);
+    final WindowEventRelay windowEvents = new WindowEventRelay(this, this::endClosing, this::callFocusHook);
     private GameLoop gameLoop; //The game loop handler
     private RenderPipeline renderPipeline; //The render pipeline
-    private volatile boolean waitingForFrame; //Whether shutdown() may still wait for an update or render before onShutdown()
+    private volatile boolean waitingForFrame; //Whether shutdown() may still wait for an update, render or focus hook before onShutdown()
+    private volatile Thread focusHookThread; //The thread inside a focus hook of the game, null if none is
     private volatile boolean shutdownFailed; //Whether onShutdown() threw after shutdown()
     private final Object quittingLock = new Object(); //Never held for long, unlike this object's lock during onShutdown()
     private Thread quittingThread; //The thread that quits the game, null until one does, guarded by quittingLock
@@ -239,8 +240,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     public void pause()
     {
-        // Does not wait for the lock of a game that quits. onShutdown() may show a dialog under that lock, and a game
-        // whose window then loses its focus may call this on the very thread that draws the dialog.
+        // Does not wait for the lock of a game that quits. onShutdown() may show a dialog under that lock, and a listener
+        // of the game's own may call this on the very thread that draws the dialog.
         if (!gameLoop.isRunning()) return;
         synchronized (this)
         {
@@ -278,11 +279,11 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * Gracefully shuts down the game loop and cleans up resources.
      * This method is thread-safe.
      * <p>
-     * No new {@link #update} or {@link #render} starts after this call. If another thread is inside one, this
-     * waits up to a second for it to end before it calls {@link #onShutdown()} and closes the window. Unless the
-     * event dispatch thread quits the game, this may return just before the window is gone. If the player closes the
-     * window meanwhile, {@link #onWindowClosing()} is called as soon as {@link #onShutdown()} has returned, and then the
-     * program ends.
+     * No new {@link #update}, {@link #render}, {@link #onWindowFocusLost()} or {@link #onWindowFocusGained()} starts
+     * after this call. If another thread is inside one, this waits up to a second for it to end before it calls
+     * {@link #onShutdown()} and closes the window. Unless the event dispatch thread quits the game, this may return just
+     * before the window is gone. If the player closes the window meanwhile, {@link #onWindowClosing()} is called as soon
+     * as {@link #onShutdown()} has returned, and then the program ends.
      * <p>
      * Called on the event dispatch thread while another thread quits the game, for example in an
      * {@link #onWindowClosing()} that already ran when that thread began, this returns after {@link #onShutdown()} has.
@@ -341,9 +342,10 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      */
     private synchronized Throwable endGame()
     {
-        // Limited, because update() or render() may itself wait for the thread that is quitting the game.
+        // Limited, because each of these methods of the game may itself wait for the thread that is quitting it.
         long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-        waitWhile(() -> gameLoop.isFrameUnderWayElsewhere() && limit - System.nanoTime() > 0);
+        waitWhile(() -> (gameLoop.isFrameUnderWayElsewhere() || GameLoop.isUnderWayElsewhere(focusHookThread))
+            && limit - System.nanoTime() > 0);
         waitingForFrame = false;
 
         // Call lifecycle hook before cleanup
@@ -419,8 +421,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
     }
 
     /**
-     * Lets go of this object's lock while it waits, because the frame may need it to end, for example to call
-     * {@link #pause()} or a synchronized method of the game.
+     * Lets go of this object's lock while it waits, because the frame or focus hook may need it to end, for example to
+     * call {@link #pause()} or a synchronized method of the game.
      */
     private void waitWhile(BooleanSupplier condition)
     {
@@ -467,6 +469,32 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
             e.printStackTrace();
         }
         System.exit(1);
+    }
+
+    /**
+     * Calls {@link #onWindowFocusLost()} or {@link #onWindowFocusGained()} on the event dispatch thread, but not once
+     * the game quits. An {@link #onShutdown()} on another thread that shows a dialog takes the focus from the window, and
+     * needs this thread to draw the dialog. A hook that waited here for this object's lock, which that other thread
+     * holds, would freeze both.
+     */
+    private void callFocusHook(Runnable hook)
+    {
+        // A hook that shows a dialog lets the next focus events through, so one may run inside another.
+        Thread outerHook = focusHookThread;
+        synchronized (quittingLock)
+        {
+            // Both in one step, or a thread that begins to quit the game in between would not wait for this hook.
+            if (quittingThread != null) return;
+            focusHookThread = Thread.currentThread();
+        }
+        try
+        {
+            hook.run();
+        }
+        finally
+        {
+            focusHookThread = outerHook;
+        }
     }
 
     /**

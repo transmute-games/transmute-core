@@ -35,6 +35,8 @@ public interface WindowEventCallbacks
      * <p>
      * The window opens before the game is ready. If it loses focus before {@code init()} has finished, this is
      * called right after, so it can use everything {@code init()} sets up.
+     * <p>
+     * This is not called once the game quits, so a dialog that {@code onShutdown()} shows does not lead here.
      */
     default void onWindowFocusLost()
     {
@@ -47,6 +49,8 @@ public interface WindowEventCallbacks
      * <p>
      * The window opens before the game is ready. If it gains focus before {@code init()} has finished, this is
      * called right after, so it can use everything {@code init()} sets up.
+     * <p>
+     * This is not called once the game quits, for example when a dialog that {@code onShutdown()} shows is closed.
      */
     default void onWindowFocusGained()
     {

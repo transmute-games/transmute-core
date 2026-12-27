@@ -46,6 +46,8 @@ A game quits by calling `shutdown()`, which also calls `onShutdown()`. An `updat
 
 If the player closes the window while the game is quitting, the program ends only after `onShutdown()` has returned, so a save that is still being written is finished. The window stays open until then, and `onShutdown()` may show a dialog meanwhile. Your `onWindowClosing()` is called after that, when the window may already be gone. It is not called if `onShutdown()` throws, or if a failed `update` or `render` ends the game.
 
+Once the game quits, your `onWindowFocusLost()` and `onWindowFocusGained()` are not called any more, also when a dialog that `onShutdown()` shows takes the focus from the window.
+
 Another thread may also begin to quit the game while your `onWindowClosing()` is already running. If `onWindowClosing()` then calls `shutdown()`, do that outside of the `synchronized` methods of your game. `shutdown()` waits for the `onShutdown()` of the other thread there, and the dialogs of that method keep working. In a `synchronized` method they freeze, and the game does not end.
 
 A game that implements `onWindowClosing()` can also save its progress there when the player closes the window. If the player closes the window while the game is still loading, before `init()` and `onGameLoopStart()` are done, the game ends without that call, for the same reason. If `onWindowClosing()` throws, for example because the disk is full, the game logs why, closes its window and ends with exit code 1, also with `.stopOnException(false)`.
