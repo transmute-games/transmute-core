@@ -350,7 +350,7 @@ public class GameLoop implements Runnable
      * quits the game. {@link GameWindow#endProgram} does not return either. A focus hook that handles events itself, as
      * a dialog does, may handle a click on the close button and so come there.
      */
-    private static boolean hasCalledExit(Thread thread)
+    static boolean hasCalledExit(Thread thread)
     {
         for (StackTraceElement call : thread.getStackTrace())
         {

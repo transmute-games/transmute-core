@@ -288,7 +288,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * It handles the window's events until then, so {@link #onShutdown()} may show a dialog. It cannot do so in a
      * synchronized method of the game, because the other thread needs the lock of that method.
      * <p>
-     * A shutdown hook of the program may call this too, so that a game also saves when Ctrl+C ends it. If the player
+     * A shutdown hook of the program may call this too, so that a game also saves when Ctrl+C ends it. That may happen
+     * before {@link #init()} is done, so {@link #onShutdown()} saves only what the game has loaded by then. If the player
      * closes the window of such a game, {@link #onShutdown()} may still show a dialog. It cannot do so if the game itself
      * calls {@code System.exit()} on the event dispatch thread, for example in {@link #onWindowClosing()}, because that
      * thread then waits for the hook. Call this there instead.
@@ -478,7 +479,8 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
      * Calls {@link #onWindowFocusLost()} or {@link #onWindowFocusGained()} on the event dispatch thread, but not once
      * the game quits. An {@link #onShutdown()} on another thread that shows a dialog takes the focus from the window, and
      * needs this thread to draw the dialog. A hook that waited here for this object's lock, which that other thread
-     * holds, would freeze both.
+     * holds, would freeze both. After a click on the close button has ended the program, this thread only keeps events
+     * going for a shutdown hook that may quit the game, so no hook begins then either.
      */
     private void callFocusHook(Runnable hook)
     {
@@ -487,7 +489,7 @@ public abstract class TransmuteCore implements Cortex, LifecycleCallbacks, Windo
         synchronized (quittingLock)
         {
             // Both in one step, or a thread that begins to quit the game in between would not wait for this hook.
-            if (quittingThread != null) return;
+            if (quittingThread != null || GameLoop.hasCalledExit(Thread.currentThread())) return;
             focusHookThread = Thread.currentThread();
         }
         try

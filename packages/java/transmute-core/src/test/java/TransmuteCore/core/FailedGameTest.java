@@ -340,6 +340,15 @@ public class FailedGameTest
         assertTrue(log, log.contains(SAVED));
     }
 
+    /** The window loses its focus between the click and the hook's shutdown(), which needs the lock that saving holds. */
+    @Test
+    public void aGameWhoseShutdownHookQuitsItIsNotToldThatItsClosingWindowLosesFocus() throws Exception
+    {
+        String log = logOfGameEndingWith(0, "shutdown-hook,window-closes,focus-changes-before-quit,save-needs-window");
+        assertTrue(log, log.contains(SAVED));
+        assertFalse(log, log.contains(FOCUS_LOST));
+    }
+
     /** An open window keeps the program alive. */
     @Test
     public void aGameThatAnotherThreadQuitsClosesItsWindow() throws Exception
@@ -771,6 +780,8 @@ public class FailedGameTest
             if (failures.contains("focus-changes-before-quit"))
             {
                 windowEvents.onWindowFocusLost();
+                // Comes after that event, so this goes on also when the engine leaves the hook out.
+                EventQueue.invokeLater(() -> losingFocus.complete(null));
                 losingFocus.join();
             }
             shutdown();
