@@ -35,6 +35,8 @@ node_modules/
 playwright-report/
 test-results/
 website/public/docs/
+website/public/search.json
+website/public/llms.txt
 website/public/diagrams/
 *.tsbuildinfo
 .env*

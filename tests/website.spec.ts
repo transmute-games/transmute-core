@@ -33,6 +33,7 @@ test("primary flow, search recovery, and theme", async ({ page }) => {
   await page
     .getByRole("dialog")
     .getByRole("link", { name: /Worlds and physics/ })
+    .first()
     .click();
   await expect(
     page.getByRole("heading", { name: "Worlds and physics", exact: true }),
@@ -206,11 +207,9 @@ for (const width of [390, 1440]) {
       dialog.getByRole("button", { name: "API", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await input.fill("collision");
-    await expect(dialog.getByRole("link")).toHaveCount(1);
+    await expect(dialog.getByRole("status")).toHaveText(/^\d+ results?$/);
     await input.press("ArrowDown");
-    await expect(
-      dialog.getByRole("link", { name: /Worlds and physics/ }),
-    ).toBeFocused();
+    await expect(dialog.getByRole("link").first()).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await expect(input).toBeFocused();
     expect(

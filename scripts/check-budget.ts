@@ -1,8 +1,8 @@
 import { Glob } from "bun";
 
 const groups = [
-  { glob: "website/{app,src}/**/*.{ts,tsx,css}", max: 2750 },
-  { glob: "scripts/*.{ts,sh}", max: 700 },
+  { glob: "website/{app,src}/**/*.{ts,tsx,css}", max: 3350 },
+  { glob: "scripts/*.{ts,sh}", max: 750 },
 ];
 for (const { glob, max } of groups) {
   let total = 0;

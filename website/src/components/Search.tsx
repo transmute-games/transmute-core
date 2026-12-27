@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Code2, Search as SearchIcon, X } from "lucide-react";
 import { docs, docUrl } from "@/lib/docs";
+import { isQuiet } from "@/lib/keys";
+import { search, words, type Hit, type SearchEntry } from "@/lib/search";
 
 const categories = ["Everything", "Guides", "API", "Tutorials"] as const;
 type Category = (typeof categories)[number];
@@ -12,6 +14,27 @@ const categoryOf = (group: string): Category =>
     : group === "Tutorials"
       ? "Tutorials"
       : "Guides";
+const groupOf = (page: string) => docs.find((doc) => doc.slug === page)?.group;
+
+// Until search.json loads, or if it fails, page titles and descriptions still search.
+const pageEntries: SearchEntry[] = docs.map((doc) => ({
+  page: doc.slug,
+  title: doc.title,
+  section: "",
+  anchor: "",
+  text: `${doc.group} ${doc.description}`,
+}));
+
+// Marks each query word in the excerpt; the excerpt stays text, never HTML.
+function marked(excerpt: string, query: string[]) {
+  const pattern = new RegExp(
+    `(${query.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    "gi",
+  );
+  return excerpt
+    .split(pattern)
+    .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
+}
 
 export function Search({ shortcut = true }: { shortcut?: boolean }) {
   const id = useId();
@@ -20,29 +43,53 @@ export function Search({ shortcut = true }: { shortcut?: boolean }) {
   const results = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("Everything");
-  const open = () => {
+  const [entries, setEntries] = useState<SearchEntry[]>(pageEntries);
+  const loading = useRef(false);
+  const open = useCallback(() => {
     setQuery("");
     setCategory("Everything");
     dialog.current?.showModal();
     input.current?.focus();
-  };
+    if (loading.current) return;
+    loading.current = true;
+    fetch("/search.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(response.statusText);
+        return response.json() as Promise<SearchEntry[]>;
+      })
+      .then(setEntries)
+      .catch(() => setEntries(pageEntries));
+  }, []);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
-      if (shortcut && (event.metaKey || event.ctrlKey) && event.key === "k") {
+      const command =
+        shortcut && (event.metaKey || event.ctrlKey) && event.key === "k";
+      const slash = shortcut && event.key === "/" && !isQuiet(event);
+      if (command || slash) {
         event.preventDefault();
         open();
       }
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, [shortcut]);
-  const matches = docs.filter(
-    (doc) =>
-      (category === "Everything" || categoryOf(doc.group) === category) &&
-      `${doc.title} ${doc.group} ${doc.description}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+  }, [shortcut, open]);
+  const typed = query.trim();
+  const hits: Hit[] = typed
+    ? search(entries, typed)
+    : docs.map((doc) => ({
+        page: doc.slug,
+        title: doc.title,
+        section: "",
+        anchor: "",
+        text: doc.description,
+        excerpt: doc.description,
+      }));
+  const matches = hits.filter(
+    (hit) =>
+      category === "Everything" ||
+      categoryOf(groupOf(hit.page) ?? "") === category,
   );
+  const queryWords = words(typed);
   return (
     <>
       <button
@@ -139,28 +186,36 @@ export function Search({ shortcut = true }: { shortcut?: boolean }) {
             ))}
           </div>
           <div className="search-summary">
-            <span>
-              {query.trim() ? "Search results" : "Good places to start"}
+            <span>{typed ? "Search results" : "Good places to start"}</span>
+            <span role="status">
+              {matches.length === 1 ? "1 result" : `${matches.length} results`}
             </span>
-            <span role="status">{matches.length} results</span>
           </div>
           <div className="search-results" ref={results}>
-            {matches.map((doc) => {
-              const Icon = doc.group === "Engine API" ? Code2 : BookOpen;
+            {matches.map((hit) => {
+              const group = groupOf(hit.page) ?? "";
+              const Icon = group === "Engine API" ? Code2 : BookOpen;
+              const href =
+                docUrl(hit.page) + (hit.anchor ? `#${hit.anchor}` : "");
               return (
                 <Link
-                  key={doc.slug}
-                  href={docUrl(doc.slug)}
+                  key={`${hit.page}#${hit.anchor}`}
+                  href={href}
                   onClick={() => dialog.current?.close()}
                 >
                   <span className="search-result-icon">
                     <Icon size={24} aria-hidden="true" />
                   </span>
                   <span className="search-result-copy">
-                    <strong>{doc.title}</strong>
-                    <span>{doc.description}</span>
+                    <strong>
+                      {hit.title}
+                      {hit.section && <span> › {hit.section}</span>}
+                    </strong>
+                    <span>
+                      {typed ? marked(hit.excerpt, queryWords) : hit.excerpt}
+                    </span>
                   </span>
-                  <small>{categoryOf(doc.group)}</small>
+                  <small>{categoryOf(group)}</small>
                 </Link>
               );
             })}

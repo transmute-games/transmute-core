@@ -25,7 +25,7 @@ case "${1:-all}" in
     bun test tests/release.test.ts tests/install-cli.test.ts
     ;;
   web)
-    bun test tests/code.test.ts
+    bun test tests/code.test.ts tests/search.test.ts
     bun run check:web
     bun run test:web
     ;;

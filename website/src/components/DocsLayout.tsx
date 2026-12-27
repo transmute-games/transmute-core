@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { Brand } from "./Brand";
 import { Search } from "./Search";
-import { ThemeToggle, CopyMarkdown } from "./DocsTools";
+import { ThemeToggle } from "./DocsTools";
+import { PageMenu } from "./PageMenu";
+import { OnPage } from "./OnPage";
+import { DocsKeys } from "./DocsKeys";
 import { docs, docUrl, repo, headingId } from "@/lib/docs";
+import { plainText } from "@/lib/plain";
+
+// Runs before the first paint, so a saved light theme never flashes dark.
+const themeScript = `try{if(localStorage.getItem("docs-theme")==="light")document.currentScript.parentElement.setAttribute("data-theme","light")}catch(e){}`;
 
 export function DocsLayout({
   children,
@@ -13,10 +20,14 @@ export function DocsLayout({
   slug: string;
   markdown: string;
 }) {
-  const headings = [...markdown.matchAll(/^## (.+)$/gm)].map(
-    (match) => match[1],
-  );
+  const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => ({
+    id: headingId(match[1]),
+    text: plainText(match[1]),
+  }));
   const index = docs.findIndex((doc) => doc.slug === slug);
+  const previous = index > 0 ? docUrl(docs[index - 1].slug) : undefined;
+  const next =
+    index < docs.length - 1 ? docUrl(docs[index + 1].slug) : undefined;
   const navigation = (
     <>
       {Array.from(new Set(docs.map((doc) => doc.group))).map((group) => (
@@ -42,6 +53,8 @@ export function DocsLayout({
   );
   return (
     <div className="docs-shell" data-theme="dark">
+      <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      <DocsKeys previous={previous} next={next} />
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -79,17 +92,19 @@ export function DocsLayout({
             <nav aria-label="Documentation sections">{navigation}</nav>
           </details>
           <main id="main" className="prose">
+            <PageMenu file={docs[index].file} title={docs[index].title} />
+            <OnPage headings={headings} variant="inline" />
             {children}
           </main>
           <nav className="doc-pagination" aria-label="Pagination">
-            {index > 0 && (
-              <Link href={docUrl(docs[index - 1].slug)}>
+            {previous && (
+              <Link href={previous}>
                 <small>Previous</small>
                 {docs[index - 1].title}
               </Link>
             )}
-            {index < docs.length - 1 && (
-              <Link href={docUrl(docs[index + 1].slug)}>
+            {next && (
+              <Link href={next}>
                 <small>Next</small>
                 {docs[index + 1].title}
               </Link>
@@ -101,21 +116,7 @@ export function DocsLayout({
             </a>
           </p>
         </div>
-        <aside className="docs-toc" aria-label="On this page">
-          <strong>On this page</strong>
-          {headings.map((heading) => (
-            <a href={`#${headingId(heading)}`} key={heading}>
-              {heading}
-            </a>
-          ))}
-          <div className="doc-tools">
-            <a href="#top">↑ &nbsp; Scroll to top</a>
-            <CopyMarkdown markdown={markdown} />
-            <a href={`/docs/${docs[index].file}`} download>
-              Download Markdown
-            </a>
-          </div>
-        </aside>
+        <OnPage headings={headings} variant="rail" />
       </div>
     </div>
   );
