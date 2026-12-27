@@ -46,6 +46,17 @@ A game quits by calling `shutdown()`, which also calls `onShutdown()`. An `updat
 
 If the game quits while it is still loading, before `init()` and `onGameLoopStart()` are done, its window closes without a call to `onShutdown()`. Otherwise a save there could replace the player's progress with values the game has not loaded yet. A game that calls `shutdown()` so early, for example in `init()` when a file is missing, first closes what it has opened itself. A background thread that it leaves running keeps the program alive without a window.
 
+With `.stopOnException(false)` the game also goes on after a failed `init()`. `onShutdown()` and `onWindowClosing()` are called then, although the game may not have loaded any progress. Such a game checks that itself before it saves:
+
+```java
+private volatile boolean loaded; // The last line of init() sets this to true.
+
+@Override
+public void onShutdown() {
+    if (loaded) saveProgress();
+}
+```
+
 If the player closes the window while the game is quitting, the program ends only after `onShutdown()` has returned, so a save that is still being written is finished. The window stays open until then, and `onShutdown()` may show a dialog meanwhile. Your `onWindowClosing()` is called after that, when the window may already be gone. It is not called if `onShutdown()` throws, or if a failed `update` or `render` ends the game.
 
 Once the game quits, your `onWindowFocusLost()` and `onWindowFocusGained()` are not called any more, also when a dialog that `onShutdown()` shows takes the focus from the window.
