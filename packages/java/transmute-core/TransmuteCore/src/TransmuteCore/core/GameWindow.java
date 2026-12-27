@@ -31,6 +31,7 @@ public class GameWindow implements IGameWindow
     private int windowHeight; //The height of the game window
     private int windowScale; //The scale of the game window
     private WindowEventCallbacks windowEventCallbacks; //Optional window event callbacks
+    private boolean isClosing; //Whether a click on the close button is still being handled
 
     /**
      * Creates the game window object with given
@@ -69,7 +70,19 @@ public class GameWindow implements IGameWindow
         if (config == null) {
             throw new IllegalArgumentException("GameConfig cannot be null");
         }
-        frame = new JFrame(windowTitle);
+        frame = new JFrame(windowTitle)
+        {
+            @Override
+            protected void processWindowEvent(WindowEvent event)
+            {
+                if (event.getID() == WindowEvent.WINDOW_CLOSING)
+                {
+                    handleClosing(() -> super.processWindowEvent(event));
+                    return;
+                }
+                super.processWindowEvent(event);
+            }
+        };
         Dimension wDimension = new Dimension(windowWidth * windowScale, windowHeight * windowScale);
         // Size the canvas (content), not the frame — otherwise macOS title-bar insets
         // shrink the drawable area and clip the bottom of the framebuffer.
@@ -145,6 +158,27 @@ public class GameWindow implements IGameWindow
         g.dispose();
         bs.dispose();
         frame.dispose();
+    }
+
+    /**
+     * Ignores a click on the close button that comes while an earlier one waits for a save and lets events through.
+     * Java ends the program after each click, so the later one would cut off what the game does after that wait. A
+     * game may not expect {@code onWindowClosing()} twice either.
+     *
+     * @param javasHandling What Java does for a click: it calls the window's listeners, then ends the program
+     */
+    void handleClosing(Runnable javasHandling)
+    {
+        if (isClosing) return;
+        isClosing = true;
+        try
+        {
+            javasHandling.run();
+        }
+        finally
+        {
+            isClosing = false;
+        }
     }
 
     /**
