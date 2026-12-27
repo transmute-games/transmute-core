@@ -73,6 +73,10 @@ public interface WindowEventCallbacks
      * has returned. If this then calls {@code shutdown()} itself, that returns once {@code onShutdown()} has. Do not
      * call it in a synchronized method of the game then, or an {@code onShutdown()} that shows a dialog never returns.
      * <p>
+     * To quit the game here, call {@code shutdown()} and not {@code System.exit()}. The latter waits on this thread for
+     * the program's shutdown hooks. If one of them calls {@code shutdown()}, an {@code onShutdown()} that shows a dialog
+     * never returns then.
+     * <p>
      * If this throws, the engine logs why, closes the window and ends the program with exit code 1, also with
      * {@code stopOnException(false)}. A window that the game gave another close operation keeps to that instead.
      * <p>
