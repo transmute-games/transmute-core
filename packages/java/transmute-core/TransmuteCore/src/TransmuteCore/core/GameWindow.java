@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowFocusListener;
 import java.awt.image.BufferStrategy;
+import java.util.function.Consumer;
 
 import javax.swing.JFrame;
 
@@ -31,7 +32,8 @@ public class GameWindow implements IGameWindow
     private int windowHeight; //The height of the game window
     private int windowScale; //The scale of the game window
     private WindowEventCallbacks windowEventCallbacks; //Optional window event callbacks
-    private boolean isClosing; //Whether a click on the close button is still being handled
+    private Consumer<Runnable> closingGate = Runnable::run; //Runs the handling of a click on the close button, maybe later
+    private boolean isClosing; //Whether a click on the close button waits or is still being handled
 
     /**
      * Creates the game window object with given
@@ -58,6 +60,14 @@ public class GameWindow implements IGameWindow
     public void setWindowEventCallbacks(WindowEventCallbacks callbacks)
     {
         this.windowEventCallbacks = callbacks;
+    }
+
+    /**
+     * @param gate Takes what a click on the close button does, and runs it on the event dispatch thread at once or later
+     */
+    void setClosingGate(Consumer<Runnable> gate)
+    {
+        closingGate = gate;
     }
     
     /**
@@ -171,14 +181,17 @@ public class GameWindow implements IGameWindow
     {
         if (isClosing) return;
         isClosing = true;
-        try
+        closingGate.accept(() ->
         {
-            javasHandling.run();
-        }
-        finally
-        {
-            isClosing = false;
-        }
+            try
+            {
+                javasHandling.run();
+            }
+            finally
+            {
+                isClosing = false;
+            }
+        });
     }
 
     /**

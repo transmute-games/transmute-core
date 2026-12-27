@@ -89,8 +89,8 @@ public interface LifecycleCallbacks
      * exception in {@code update()} or {@code render()} ends the game, so the game's state may be only partly
      * updated. It does not run when the game fails to start.
      * <p>
-     * If the player closes the window while this runs on another thread than the event dispatch thread, the program
-     * ends only after this has returned. Until then the window stays open, so this should always come to an end.
+     * If the player closes the window while this runs, the program ends only after this has returned. Until then the
+     * window stays open, so this should always come to an end.
      * <p>
      * If this throws, the engine logs why and ends the program with exit code 1, which closes the window, also
      * with {@code stopOnException(false)}. A program that is already ending, or that the game's uncaught exception
