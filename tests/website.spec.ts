@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
+import { bundledLanguages } from "../website/node_modules/shiki";
 import { docs, docUrl } from "../website/src/lib/docs";
 
 test("primary flow, search recovery, and theme", async ({ page }) => {
@@ -122,13 +123,13 @@ for (const doc of docs) {
   }) => {
     const blocks = [
       ...readFileSync(`docs/${doc.file}`, "utf8").matchAll(
-        /^```(\w*)\n([\s\S]*?)\n```$/gm,
+        /^```(\S*).*\n([\s\S]*?)\n```$/gm,
       ),
     ]
       .filter(([, language]) => language !== "mermaid")
       .map(([, language, code]) => ({
         code,
-        highlighted: language !== "text",
+        highlighted: Object.hasOwn(bundledLanguages, language.toLowerCase()),
       }));
     await page.goto(docUrl(doc.slug));
     for (const theme of ["dark", "light"]) {
@@ -143,12 +144,11 @@ for (const doc of docs) {
         .evaluateAll((elements) =>
           elements.map((element) => ({
             code: element.textContent,
-            highlighted:
-              new Set(
-                [...element.querySelectorAll("span")].map(
-                  (span) => getComputedStyle(span).color,
-                ),
-              ).size > 1,
+            highlighted: [...element.querySelectorAll("span")].some(
+              (span) =>
+                getComputedStyle(span).color !==
+                getComputedStyle(element).color,
+            ),
           })),
         );
       expect(shown).toEqual(blocks);
