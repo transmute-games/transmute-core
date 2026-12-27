@@ -50,17 +50,22 @@ test("code blocks copy their exact text and diagrams have none", async ({
 });
 
 // Intent: TRC-55 plan, feature 6. llms.txt lists every page, and each Markdown
-// address it links serves the page.
+// address it links serves the page. A build with SITE_URL lists full addresses
+// of the published site; asking the site under test for each path instead keeps
+// a page missing from this build from passing because the published one has it.
 test("llms.txt lists all 21 pages with addresses that serve", async ({
   request,
+  baseURL,
 }) => {
   const text = await (await request.get("/llms.txt")).text();
-  const links = [...text.matchAll(/\]\((\/docs\/[^)]+\.md)\)/g)].map(
+  const links = [...text.matchAll(/^- \[.+?\]\(([^)]+\.md)\)/gm)].map(
     (m) => m[1],
   );
   expect(links.length).toBe(21);
-  for (const link of links)
-    expect((await request.get(link)).status(), link).toBe(200);
+  for (const link of links) {
+    const { pathname } = new URL(link, baseURL);
+    expect((await request.get(pathname)).status(), link).toBe(200);
+  }
 });
 
 // Intent: TRC-55 plan, feature 2. Search finds words in section text and opens
