@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { diagramId, renderDiagram } from "./markdown";
+import { diagramId, renderDiagrams } from "./markdown";
 
 const files = [...new Glob("**/*.md").scanSync(".")].filter(
   (p) =>
@@ -31,8 +31,12 @@ for (const path of files) {
 if (errors.length) throw new Error(errors.join("\n"));
 const temp = await mkdtemp(`${tmpdir()}/transmute-docs-`);
 try {
-  for (const [id, source] of diagrams)
-    await renderDiagram(source, `${temp}/${id}.svg`);
+  await renderDiagrams(
+    [...diagrams].map(([id, source]) => ({
+      source,
+      light: `${temp}/${id}.svg`,
+    })),
+  );
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

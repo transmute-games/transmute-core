@@ -1,5 +1,5 @@
 import { docs, siteSummary } from "../website/src/lib/docs";
-import { diagramId, renderDiagram } from "./markdown";
+import { diagramId, renderDiagrams } from "./markdown";
 import { llmsText, searchIndex } from "./docs-index";
 import { resolve } from "node:path";
 
@@ -16,6 +16,7 @@ for (const file of [
   );
 }
 const seen = new Set<string>();
+const diagrams: { source: string; light: string }[] = [];
 const pages: { slug: string; title: string; markdown: string }[] = [];
 for (const doc of docs) {
   const markdown = await Bun.file(`${root}/docs/${doc.file}`).text();
@@ -29,10 +30,11 @@ for (const doc of docs) {
       !seen.has(id) &&
       !((await Bun.file(light).exists()) && (await Bun.file(dark).exists()))
     )
-      await renderDiagram(source, light);
+      diagrams.push({ source, light });
     seen.add(id);
   }
 }
+await renderDiagrams(diagrams);
 const entries = searchIndex(pages);
 await Bun.write(`${root}/website/public/search.json`, JSON.stringify(entries));
 await Bun.write(

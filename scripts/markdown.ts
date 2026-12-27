@@ -1,87 +1,96 @@
-import { chromium } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 // Label colors come from diagram-theme.json, which matches the docs' tokens.
 import diagramThemes from "./diagram-theme.json";
 
+// mermaid is a dependency of @mermaid-js/mermaid-cli, not of this package.
+const requireFrom = createRequire(import.meta.url);
+const mermaidScript = requireFrom.resolve("mermaid/dist/mermaid.min.js", {
+  paths: [requireFrom.resolve("@mermaid-js/mermaid-cli/package.json")],
+});
+
 export const diagramId = (source: string) =>
   createHash("sha256").update(source.trim()).digest("hex").slice(0, 16);
-// Writes the light diagram to destination and the dark one beside it as -dark.svg.
-export async function renderDiagram(source: string, destination: string) {
-  await renderTheme(source, destination, diagramThemes.light);
-  await renderTheme(
-    source,
-    destination.replace(/\.svg$/, "-dark.svg"),
-    diagramThemes.dark,
-  );
+
+// Renders every diagram in one browser, each in both themes, one after another.
+// Each light file is written to its path and its dark file beside it as -dark.svg.
+export async function renderDiagrams(
+  diagrams: { source: string; light: string }[],
+) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(120_000);
+    await page.setContent('<div id="container"></div>');
+    await page.addScriptTag({ path: mermaidScript });
+    for (const { source, light } of diagrams) {
+      await renderTheme(page, source, light, diagramThemes.light);
+      await renderTheme(
+        page,
+        source,
+        light.replace(/\.svg$/, "-dark.svg"),
+        diagramThemes.dark,
+      );
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 async function renderTheme(
+  page: Page,
   source: string,
   destination: string,
   variables: Record<string, string>,
 ) {
-  const temp = await mkdtemp(join(tmpdir(), "transmute-diagram-"));
+  let svg: string;
   try {
-    await mkdir(destination.slice(0, destination.lastIndexOf("/")), {
-      recursive: true,
-    });
-    await Bun.write(`${temp}/diagram.mmd`, source);
-    await Bun.write(
-      `${temp}/puppeteer.json`,
-      JSON.stringify({
-        executablePath: chromium.executablePath(),
-        args: ["--no-sandbox"],
-      }),
+    svg = await page.evaluate(
+      async ({ source, variables }) => {
+        const mermaid = (
+          globalThis as unknown as {
+            mermaid: {
+              initialize(config: object): void;
+              render(id: string, text: string): Promise<{ svg: string }>;
+            };
+          }
+        ).mermaid;
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: "base",
+          themeVariables: variables,
+        });
+        const { svg } = await mermaid.render("my-svg", source);
+        const container = document.getElementById("container")!;
+        container.innerHTML = svg;
+        container.querySelector("svg")!.style.backgroundColor = "transparent";
+        return container.innerHTML;
+      },
+      { source, variables },
     );
-    await Bun.write(
-      `${temp}/mermaid.json`,
-      JSON.stringify({ theme: "base", themeVariables: variables }),
+  } catch (error) {
+    throw new Error(
+      `Mermaid could not render this diagram:\n${source}\n${error}`,
     );
-    const result = Bun.spawn(
-      [
-        "bunx",
-        "--no-install",
-        "mmdc",
-        "-i",
-        `${temp}/diagram.mmd`,
-        "-o",
-        destination,
-        "-p",
-        `${temp}/puppeteer.json`,
-        "-c",
-        `${temp}/mermaid.json`,
-        "-b",
-        "transparent",
-      ],
-      { stdout: "pipe", stderr: "pipe" },
-    );
-    const [code, error] = await Promise.all([
-      result.exited,
-      new Response(result.stderr).text(),
-    ]);
-    if (code) throw new Error(`Invalid Mermaid diagram:\n${source}\n${error}`);
-    await sizeSvg(destination);
-  } finally {
-    await rm(temp, { recursive: true, force: true });
   }
+  await mkdir(dirname(destination), { recursive: true });
+  await Bun.write(destination, sizeSvg(svg));
 }
 
 // Mermaid sizes its SVG as width="100%", which gives the browser no height to
 // reserve before the picture loads. The drawing's own size goes into the file,
 // so the page reserves the right box and does not jump when the picture arrives.
-async function sizeSvg(file: string) {
-  const svg = await Bun.file(file).text();
+function sizeSvg(svg: string) {
   const tag = svg.match(/<svg\b[^>]*>/)?.[0];
   const viewBox = tag?.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/);
-  if (!tag || !viewBox)
-    throw new Error(`Mermaid wrote no viewBox for ${file}`);
+  if (!tag || !viewBox) throw new Error("Mermaid wrote no viewBox");
   const sized = tag.replace(
     ' width="100%"',
     ` width="${viewBox[1]}" height="${viewBox[2]}"`,
   );
-  if (sized === tag) throw new Error(`Mermaid wrote no width="100%" for ${file}`);
-  await Bun.write(file, svg.replace(tag, sized));
+  if (sized === tag) throw new Error('Mermaid wrote no width="100%"');
+  return svg.replace(tag, sized);
 }
