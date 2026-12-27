@@ -1,11 +1,10 @@
-import Image from "next/image";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Code } from "@/components/Code";
 import { DocsLayout } from "@/components/DocsLayout";
 import { docs, docUrl, headingId, repo } from "@/lib/docs";
 import "@/styles/docs.css";
@@ -55,36 +54,7 @@ export default async function DocPage({ params }: Props) {
           ),
           a: ({ href, children }) => <a href={link(href || "")}>{children}</a>,
           pre: ({ children }) => <div className="code-block">{children}</div>,
-          code: ({ className, children }) => {
-            const source = String(children).trim();
-            if (className === "language-mermaid") {
-              const id = createHash("sha256")
-                .update(source)
-                .digest("hex")
-                .slice(0, 16);
-              return (
-                <figure className="diagram">
-                  <Image
-                    width={800}
-                    height={400}
-                    src={`/diagrams/${id}.svg`}
-                    alt={`Diagram: ${source.split("\n").slice(1).join("; ")}`}
-                  />
-                  <details>
-                    <summary>Diagram source</summary>
-                    <pre>{source}</pre>
-                  </details>
-                </figure>
-              );
-            }
-            return className ? (
-              <pre>
-                <code className={className}>{children}</code>
-              </pre>
-            ) : (
-              <code>{children}</code>
-            );
-          },
+          code: Code,
           ul: ({ children }) => (
             <ul className={doc.slug === "api" ? "api-list" : undefined}>
               {children}
